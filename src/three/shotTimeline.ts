@@ -36,7 +36,8 @@ const MOBILE: Record<ShotId, ShotSpec> = {
   hero: { id: 'hero', az: -14, el: 29, fov: 30, deck: 0, explode: 0, lid: 54, bg: 0, fill: 1.1, shadow: 0.85 },
   s2a: { id: 's2a', az: 30, el: 13, fov: 30, deck: 0, explode: 0, lid: 3, bg: 0, fill: 0.92, shadow: 0.85 },
   s2b: { id: 's2b', az: 34, el: 10, fov: 30, deck: 0, explode: 1, lid: 0, bg: 0, fill: 0.96, shadow: 0 },
-  lab: { id: 'lab', az: 4, el: 64, fov: 30, deck: 1, explode: 0, lid: 64, bg: 0, fill: 0.99, shadow: 0.85 },
+  // 덱(플래터+공명판)만으로 구도를 잡아 열린 커버는 프레임 위로 솟는다. fill은 커버 윗변이 부제 아래에 머무는 값.
+  lab: { id: 'lab', az: 4, el: 64, fov: 30, deck: 1, explode: 0, lid: 64, bg: 0, fill: 0.86, shadow: 0.85 },
   gallery: { id: 'gallery', az: -33, el: 22, fov: 30, deck: 0, explode: 0, lid: 46, bg: 1, fill: 0.96, shadow: 1 },
   footer: { id: 'footer', az: -14, el: 24, fov: 30, deck: 0, explode: 0, lid: 34, bg: 0, fill: 0.92, shadow: 0.85 },
 };
@@ -199,7 +200,8 @@ export class ShotTimeline {
  */
 export class FramingSolver {
   private readonly corners = Array.from({ length: 8 }, () => new THREE.Vector3());
-  private readonly center = new THREE.Vector3();
+  /** 마지막으로 푼 시선 목표(피사체 AABB 중심, 월드 좌표) */
+  readonly center = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();

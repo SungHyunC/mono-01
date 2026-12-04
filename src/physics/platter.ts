@@ -20,8 +20,12 @@ const MAX_STEPS = 24;
 /** 레코드 위 바늘이 지나는 반경 범위(모델 단위, 1 = 10 cm). */
 export const GROOVE_OUTER = 1.43;
 export const GROOVE_INNER = 0.66;
-/** 시각적 재생 길이: 바깥 홈에서 안쪽 홈까지 이 회전 수만큼 걸린다. */
-const PLAY_REVOLUTIONS = 150;
+/**
+ * 재생 중 바늘이 내려앉는 반경(리드인 홈). 톤암은 큐잉이 끝나면 이 자리에 그대로 머문다.
+ * 정지 화면에서 움직이는 것은 플래터의 중심축 회전뿐이어야 하므로, 회전량에 따라 톤암이 안쪽으로
+ * 흘러가거나 레코드 휨으로 흔들리는 연출은 두지 않는다.
+ */
+export const PLAY_RADIUS = GROOVE_OUTER;
 
 function wrapAngle(a: number): number {
   return a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -74,8 +78,6 @@ export class PlatterPhysics {
   strobe45 = 0;
 
   // 톤암 상태
-  /** 0 = 바깥 홈, 1 = 안쪽 홈 */
-  playProgress = 0;
   armYaw = 0; // 출력: 월드 각도(rad, atan2(z,x) 기준)
   armLift = 1; // 1 = 들림, 0 = 레코드 위
   private armYawVel = 0;
@@ -201,13 +203,6 @@ export class PlatterPhysics {
     this.strobe33 = wrapAngle(this.strobe33 + strobeFold(this.omega, OMEGA_33) * h);
     this.strobe45 = wrapAngle(this.strobe45 + strobeFold(this.omega, OMEGA_45) * h);
 
-    // 재생 진행: 레코드가 바늘 아래를 지나간 회전량
-    if (this.mode !== 'stop' && this.armLift < 0.2) {
-      this.playProgress += dTheta / (2 * Math.PI * PLAY_REVOLUTIONS);
-      if (this.playProgress > 1) this.playProgress = 0; // 리드아웃 후 다시 바깥 홈으로
-      if (this.playProgress < 0) this.playProgress = 0;
-    }
-
     this.tauMotor = motor;
     this.tauHand = hand;
     this.tauFriction = friction;
@@ -215,8 +210,7 @@ export class PlatterPhysics {
 
   private updateArm(dt: number, reducedMotion: boolean): void {
     const playing = this.mode !== 'stop';
-    const r = GROOVE_OUTER - (GROOVE_OUTER - GROOVE_INNER) * this.playProgress;
-    const targetYaw = playing ? this.yawForRadius(r) : this.restYaw;
+    const targetYaw = playing ? this.yawForRadius(PLAY_RADIUS) : this.restYaw;
     // 이동 중에는 들고, 도착하면 내린다(큐잉)
     const yawErr = targetYaw - this.armYaw;
     const targetLift = playing && Math.abs(yawErr) < 0.01 ? 0 : 1;
@@ -238,12 +232,15 @@ export class PlatterPhysics {
     const liftErr = targetLift - this.armLift;
     this.armLiftVel += (wl * wl * liftErr - 2 * wl * this.armLiftVel) * h;
     this.armLift = Math.max(0, Math.min(1, this.armLift + this.armLiftVel * h));
-  }
-
-  /** 레코드 미세 휨에 따른 톤암 상하 흔들림(모델 단위). */
-  warpWobble(): number {
-    if (this.armLift > 0.3) return 0;
-    return Math.sin(this.theta * 2) * 0.0018 + Math.sin(this.theta * 5 + 1.3) * 0.0006;
+    // 임계 감쇠 스프링은 목표에 점근만 하므로, 충분히 가까워지면 정확히 붙여 정지 상태의 미세 표류를 없앤다
+    if (Math.abs(targetYaw - this.armYaw) < 1e-5 && Math.abs(this.armYawVel) < 1e-4) {
+      this.armYaw = targetYaw;
+      this.armYawVel = 0;
+    }
+    if (Math.abs(targetLift - this.armLift) < 1e-5 && Math.abs(this.armLiftVel) < 1e-4) {
+      this.armLift = targetLift;
+      this.armLiftVel = 0;
+    }
   }
 
   rpm(): number {

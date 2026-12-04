@@ -42,12 +42,10 @@ export interface ModelPose {
   strobe45: number;
   armYaw: number;
   armLift: number;
-  armWobble: number;
   dialFreq: number;
   dialAmp: number;
   wooferZ: number;
   floorShadow: number;
-  platePulse: number;
 }
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -88,8 +86,15 @@ export class Mono01Model {
   private readonly geometries: THREE.BufferGeometry[] = [];
   /** 피벗에서 암 레스트까지 거리(로컬 x) */
   private restDistance = 1.6;
-  private readonly box = new THREE.Box3();
   private readonly tmpBox = new THREE.Box3();
+  /**
+   * 카메라 구도용 AABB 캐시. 분해량과 커버 각도로만 정해지는 기준 자세에서 잰 값이라,
+   * 플래터·스트로브·다이얼 회전, 톤암 큐잉, 우퍼 진동이 있어도 바뀌지 않는다.
+   */
+  private readonly frameAll = new THREE.Box3();
+  private readonly frameDeck = new THREE.Box3();
+  private frameExplode = Number.NaN;
+  private frameLid = Number.NaN;
 
   constructor(private readonly mats: MaterialLibrary) {
     this.root.name = 'MONO-01';
@@ -549,30 +554,55 @@ export class Mono01Model {
     return m;
   }
 
+  /**
+   * 포즈 적용. (1) 분해량·커버 각도로 정해지는 정적 배치를 먼저 놓고, 둘 중 하나라도 바뀌었을 때만
+   * 움직이는 부품을 기준 자세에 둔 채 구도용 AABB를 다시 잰다. (2) 그다음 플래터·스트로브 회전,
+   * 톤암, 다이얼, 우퍼 콘 변위를 얹는다. 회전하는 원판의 로컬 AABB를 돌려 잰 월드 AABB는 각도에 따라
+   * 최대 √2배까지 부풀었다 줄어들기 때문에, 이렇게 분리하지 않으면 카메라가 매 프레임 다시 맞춰지며
+   * 정지 화면에서도 본체 전체가 흔들려 보인다.
+   */
   update(p: ModelPose): void {
     const e = Math.max(0, Math.min(1, p.explode));
     const lift = smooth(0, 1, e) * EXPLODE.lift;
     this.root.position.y = lift;
     this.lidLayer.position.y = smooth(0.0, 0.7, e) * EXPLODE.lid;
     this.platterLayer.position.y = CHASSIS_TOP + PLATTER_LIFT + smooth(0.05, 0.75, e) * EXPLODE.platter;
-    this.plateLayer.position.y = CHASSIS_TOP + PLATE_PEDESTAL + smooth(0.1, 0.8, e) * EXPLODE.plate + p.platePulse;
+    this.plateLayer.position.y = CHASSIS_TOP + PLATE_PEDESTAL + smooth(0.1, 0.8, e) * EXPLODE.plate;
     this.feetLayer.position.y = smooth(0.15, 0.85, e) * EXPLODE.feet;
     const we = (a: number) => smooth(0.18 + a, 0.86 + a * 0.4, e);
     this.magnetPart.position.y = we(0) * EXPLODE.magnet;
     this.spiderPart.position.y = we(0.03) * EXPLODE.spider;
-    this.coilPart.position.y = we(0.06) * EXPLODE.coil + p.wooferZ;
-    this.conePart.position.y = we(0.09) * EXPLODE.cone + p.wooferZ;
+    const coilY = we(0.06) * EXPLODE.coil;
+    const coneY = we(0.09) * EXPLODE.cone;
     this.wooferLayer.visible = e > 0.004;
-
     this.lidHinge.rotation.x = -p.lidAngle;
+    const restDrop = 0.034 / this.restDistance;
+
+    if (e !== this.frameExplode || p.lidAngle !== this.frameLid) {
+      this.coilPart.position.y = coilY;
+      this.conePart.position.y = coneY;
+      this.platterSpin.rotation.y = 0;
+      this.strobeRows[0].rotation.y = 0;
+      this.strobeRows[1].rotation.y = 0;
+      this.armYaw.rotation.y = -TONEARM_REST_YAW;
+      this.armPitch.rotation.z = -restDrop;
+      this.dials[0].rotation.y = 0;
+      this.dials[1].rotation.y = 0;
+      this.measureBounds('all', this.frameAll);
+      this.measureBounds('deck', this.frameDeck);
+      this.frameExplode = e;
+      this.frameLid = p.lidAngle;
+    }
+
+    this.coilPart.position.y = coilY + p.wooferZ;
+    this.conePart.position.y = coneY + p.wooferZ;
     this.platterSpin.rotation.y = -p.platterTheta;
     this.strobeRows[0].rotation.y = -p.strobe33;
     this.strobeRows[1].rotation.y = -p.strobe45;
     this.armYaw.rotation.y = -p.armYaw;
     // 휴지 위치에서는 받침에 얹히도록 살짝 내려가고, 큐 리프트 중에는 들린다
     const restBlend = 1 - smooth(0, 0.07, Math.abs(p.armYaw - TONEARM_REST_YAW));
-    const restDrop = 0.034 / this.restDistance;
-    this.armPitch.rotation.z = p.armLift * (0.03 - restBlend * (0.03 + restDrop)) + p.armWobble;
+    this.armPitch.rotation.z = p.armLift * (0.03 - restBlend * (0.03 + restDrop));
     this.dials[0].rotation.y = -p.dialFreq;
     this.dials[1].rotation.y = -p.dialAmp;
 
@@ -583,8 +613,13 @@ export class Mono01Model {
     this.softShadow.visible = this.mats.softShadow.opacity > 0.01;
   }
 
-  /** 현재 포즈의 월드 AABB(전체 또는 덱 부분) */
-  bounds(kind: 'all' | 'deck', target: THREE.Box3): THREE.Box3 {
+  /** 카메라 구도용 월드 AABB(전체 또는 덱 부분). 마지막 update()의 분해량·커버 각도 기준 자세에서 잰 값이다. */
+  framingBounds(kind: 'all' | 'deck', target: THREE.Box3): THREE.Box3 {
+    return target.copy(kind === 'all' ? this.frameAll : this.frameDeck);
+  }
+
+  /** 지금 걸린 자세의 월드 AABB(전체 또는 덱 부분) */
+  private measureBounds(kind: 'all' | 'deck', target: THREE.Box3): THREE.Box3 {
     this.root.updateMatrixWorld(true);
     target.makeEmpty();
     if (kind === 'all') {
@@ -603,16 +638,6 @@ export class Mono01Model {
     target.union(this.tmpBox);
     this.tmpBox.setFromObject(this.plateLayer, false);
     target.union(this.tmpBox);
-    return target;
-  }
-
-  /** 섀시 기준 고정 AABB(분해 중 흔들리지 않는 프레이밍용) */
-  chassisBounds(target: THREE.Box3): THREE.Box3 {
-    this.box.set(
-      new THREE.Vector3(-CHASSIS_W / 2, 0, -CHASSIS_D / 2),
-      new THREE.Vector3(CHASSIS_W / 2, CHASSIS_TOP, CHASSIS_D / 2),
-    );
-    target.copy(this.box).translate(this.root.position);
     return target;
   }
 

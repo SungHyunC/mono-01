@@ -516,16 +516,22 @@ html.is-grabbing * {
   height: 100svh;
   display: grid;
   grid-template-columns: clamp(300px, 27vw, 400px) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas:
-    'head stage'
-    'list stage';
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'panel stage';
   column-gap: 64px;
   padding: calc(var(--topbar-h) + 36px) var(--pad) 40px;
 }
 
-.explode__head {
-  grid-area: head;
+/* 데스크톱 왼쪽 패널: 제목·부제 다음에 콜아웃이 오는 한 줄기 세로 흐름이다. 남는 높이는 둘 사이로 가고
+   (space-between), 높이가 모자라도 둘은 gap 이상 떨어진 채 아래로만 밀리므로 서로 겹칠 수 없다.
+   낮은 화면에서는 아래 높이 단계가 글자 크기와 여백을 줄여 콜아웃 끝까지 화면 안에 들어오게 한다. */
+.explode__panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: 0;
 }
 
 .explode__stage {
@@ -533,8 +539,6 @@ html.is-grabbing * {
 }
 
 .callouts {
-  grid-area: list;
-  align-self: end;
   display: grid;
   gap: 4px;
 }
@@ -584,6 +588,66 @@ html.is-grabbing * {
   font: 400 12.5px/1.5 var(--font-mono);
 }
 
+/* S2 낮은 데스크톱 화면(노트북 브라우저 1280×720, 1366×768, 1440×760·800 등)과 좁은 데스크톱 폭:
+   왼쪽 열을 조금 넓혀 줄바꿈을 줄이고, 제목은 화면 높이에 비례해 작아지며, 콜아웃 여백과 본문 크기를 줄인다.
+   3D 분해 장면은 세로가 긴 구도라 이 높이에서는 높이가 크기를 정하므로 열을 넓혀도 모델 크기는 그대로다. */
+@media (min-width: 820px) and (max-height: 860px), (min-width: 820px) and (max-width: 1199px) {
+  .explode__sticky {
+    grid-template-columns: clamp(320px, 30vw, 440px) minmax(0, 1fr);
+    column-gap: clamp(40px, 4vw, 64px);
+    padding-top: calc(var(--topbar-h) + clamp(20px, 3.6svh, 32px));
+    padding-bottom: clamp(20px, 3.6svh, 32px);
+  }
+
+  .explode__panel {
+    gap: 24px;
+  }
+
+  .explode .section-title {
+    font-size: clamp(32px, min(4.1vw, 6.4svh), 60px);
+  }
+
+  .explode .section-lede {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .callouts {
+    gap: 0;
+  }
+
+  .callout {
+    padding: 12px 0 10px;
+  }
+
+  .callout__title {
+    font-size: 17.5px;
+  }
+
+  .callout__body {
+    margin-top: 4px;
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+
+  .callout__spec {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+}
+
+/* 지원 범위(높이 640px)보다 더 낮은 창: 콜아웃은 번호·제목·수치만 남긴다(모바일과 같은 요약). */
+@media (min-width: 820px) and (max-height: 599px) {
+  .callout__body {
+    display: none;
+  }
+
+  .callout__spec {
+    margin-top: 2px;
+  }
+}
+
 /* ───────── S3 · 공명 실험실 ───────── */
 .lab {
   min-height: 100svh;
@@ -613,6 +677,18 @@ html.is-grabbing * {
 .lab__view {
   grid-area: view;
   min-height: 320px;
+}
+
+/* 데스크톱: 낮은 노트북 화면에서 조작부가 한 화면보다 길어져도 3D 뷰는 화면 높이(상단 바·여백 제외)에 붙어
+   본체 전체가 보이고, 오른쪽 조작부만 스크롤된다. 한 화면에 다 들어가는 높이(1440×900 등)에서는 크기와 위치가
+   그리드 영역과 같다. */
+@media (min-width: 820px) {
+  .lab__view {
+    position: sticky;
+    top: calc(var(--topbar-h) + 28px);
+    align-self: start;
+    height: calc(100svh - var(--topbar-h) - 64px);
+  }
 }
 
 .lab__panel {
@@ -1555,7 +1631,7 @@ html.tone-light .topbar {
     display: none;
   }
 
-  /* 분해 */
+  /* 분해: 패널을 풀어(display: contents) 제목 → 3D → 콜아웃 순서의 한 열 그리드로 놓는다 */
   .explode {
     height: 280svh;
   }
@@ -1569,6 +1645,18 @@ html.tone-light .topbar {
       'list';
     row-gap: 10px;
     padding: calc(var(--topbar-h) + 16px) 20px 16px;
+  }
+
+  .explode__panel {
+    display: contents;
+  }
+
+  .explode__head {
+    grid-area: head;
+  }
+
+  .callouts {
+    grid-area: list;
   }
 
   .explode__head .section-lede {

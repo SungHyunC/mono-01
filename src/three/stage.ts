@@ -216,10 +216,11 @@ export class Stage implements SurfaceHitTester {
     this.rim.intensity = 1.7 - bg * 1.0;
     this.scene.environmentIntensity = 1 + bg * 0.15;
 
-    // 피사체 AABB(전체 ↔ 덱) 보간 후 프레이밍
+    // 피사체 AABB(전체 ↔ 덱) 보간 후 프레이밍. 구도용 AABB는 분해량·커버 각도로만 정해지므로
+    // 플래터가 돌거나 우퍼가 진동해도 정지 화면의 카메라는 바뀌지 않는다(Mono01Model.update 참고).
     const deck = shot.spec.deck;
-    if (deck < 0.999) this.model.bounds('all', this.boxA);
-    if (deck > 0.001) this.model.bounds('deck', this.boxB);
+    if (deck < 0.999) this.model.framingBounds('all', this.boxA);
+    if (deck > 0.001) this.model.framingBounds('deck', this.boxB);
     if (deck <= 0.001) this.box.copy(this.boxA);
     else if (deck >= 0.999) this.box.copy(this.boxB);
     else {
@@ -301,6 +302,33 @@ export class Stage implements SurfaceHitTester {
     const b = test('plate');
     if (b && b.inside) return b;
     return null;
+  }
+
+  /**
+   * 검증용: 카메라(위치·쿼터니언·렌즈 시프트·시선 목표)와 본체 부품의 월드 위치·쿼터니언.
+   * 정지 화면에서 플래터 회전과 우퍼 콘 변위 말고는 값이 바뀌지 않아야 한다.
+   */
+  rig(): Record<string, number[]> {
+    const out: Record<string, number[]> = {};
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    const add = (name: string, o: THREE.Object3D): void => {
+      o.updateWorldMatrix(true, false);
+      o.matrixWorld.decompose(p, q, s);
+      out[name] = [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
+    };
+    const e = this.camera.projectionMatrix.elements;
+    add('camera', this.camera);
+    out.cameraLens = [e[0], e[5], e[8], e[9]];
+    out.cameraTarget = [this.solver.center.x, this.solver.center.y, this.solver.center.z];
+    add('root', this.model.root);
+    add('chassis', this.model.chassisLayer);
+    add('cover', this.model.lidHinge);
+    add('tonearm', this.model.armPitch);
+    add('platter', this.model.platterSpin);
+    add('wooferCone', this.model.conePart);
+    return out;
   }
 
   stats(): StageStats {

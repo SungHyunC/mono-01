@@ -80,25 +80,30 @@ const meters = {
 interface CalloutView {
   id: CalloutId;
   el: HTMLElement;
+  title: HTMLElement;
   group: SVGGElement;
   path: SVGPathElement;
   dot: SVGCircleElement;
   num: SVGTextElement;
   rect: DOMRect | null;
+  titleRect: DOMRect | null;
   pt: ScreenPoint;
 }
 
 const callouts: CalloutView[] = (['drive', 'chassis', 'plate'] as const).map((id) => {
   const group = leadersEl.querySelector<SVGGElement>(`[data-leader="${id}"]`);
   if (!group) throw new Error(`MONO-01: leader ${id} 없음`);
+  const el = $(`[data-callout="${id}"]`);
   return {
     id,
-    el: $(`[data-callout="${id}"]`),
+    el,
+    title: el.querySelector<HTMLElement>('.callout__title') ?? el,
     group,
     path: group.querySelector('path') as SVGPathElement,
     dot: group.querySelector('circle') as SVGCircleElement,
     num: group.querySelector('text') as SVGTextElement,
     rect: null,
+    titleRect: null,
     pt: { x: 0, y: 0, visible: false },
   };
 });
@@ -137,12 +142,10 @@ const pose: ModelPose = {
   strobe45: 0,
   armYaw: TONEARM_REST_YAW,
   armLift: 1,
-  armWobble: 0,
   dialFreq: 0,
   dialAmp: 0,
   wooferZ: 0,
   floorShadow: 0.85,
-  platePulse: 0,
 };
 
 const viewport = { w: 1, h: 1 };
@@ -891,9 +894,10 @@ function updateLeaders(shot: ShotState, alpha: number, stickyRectBottom: number)
     c.dot.setAttribute('cy', p.y.toFixed(1));
     c.num.setAttribute('x', (p.x + 10).toFixed(1));
     c.num.setAttribute('y', (p.y - 10).toFixed(1));
-    if (lines && c.rect && c.rect.bottom <= stickyRectBottom + 1) {
+    if (lines && c.rect && c.titleRect && c.rect.bottom <= stickyRectBottom + 1) {
+      // 지시선은 콜아웃 오른쪽 16px, 제목 윗선 2px 아래에서 출발한다(높이 단계마다 여백이 달라도 제목 기준으로 정렬)
       const sx = c.rect.right + 16;
-      const sy = c.rect.top + 18;
+      const sy = c.titleRect.top + 2;
       const mx = Math.min(p.x - 12, sx + 36);
       c.path.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}H${mx.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
     } else {
@@ -921,7 +925,10 @@ function frame(now: number): void {
   let stickyBottom = 0;
   if (inS2 || leadersShown) {
     stickyBottom = s2Sticky.getBoundingClientRect().bottom;
-    for (const c of callouts) c.rect = c.el.getBoundingClientRect();
+    for (const c of callouts) {
+      c.rect = c.el.getBoundingClientRect();
+      c.titleRect = c.title.getBoundingClientRect();
+    }
   }
   const cardDue = cardClock - dt <= 0;
   if (cardDue) {
@@ -948,7 +955,6 @@ function frame(now: number): void {
   pose.strobe45 = platter.strobe45;
   pose.armYaw = platter.armYaw;
   pose.armLift = platter.armLift;
-  pose.armWobble = reduced ? 0 : platter.warpWobble();
   pose.dialFreq = knobFreq.angle();
   pose.dialAmp = knobAmp.angle();
   pose.wooferZ = woofer.z;
@@ -1096,6 +1102,7 @@ window.__MONO01__ = {
   loseContext: (ms?: number) => stage?.simulateContextLoss(ms) ?? false,
   audioContexts: () => MonoAudio.contextsCreated,
   platter: () => ({ ...platter.telemetry(), mode: platter.mode, theta: platter.theta }),
+  rig: () => (stage?.ready ? stage.rig() : null),
   surfacePoint: (kind: 'platter' | 'plate', u = 0, v = 0) => {
     const out: ScreenPoint = { x: 0, y: 0, visible: false };
     if (stage?.ready) stage.projectSurface(kind, u, v, out);
