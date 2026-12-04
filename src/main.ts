@@ -177,6 +177,18 @@ const hudTargets = $$('a[href], button, input, select, textarea, [role="slider"]
 const HUD_PROBES: readonly [number, number][] = [[0, 0], [0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85]];
 const hudProbe: ScreenPoint = { x: 0, y: 0, visible: false };
 const hudPlace = { side: 'left' as 'left' | 'right', y: 0, w: 0, h: 0, clock: 0 };
+/** 1024px 미만 띠: 자리(위·아래)와 [닫기] 모서리(t·b + r·l) */
+type StripSide = 'top' | 'bottom';
+type CloseCorner = 'tr' | 'tl' | 'br' | 'bl';
+const STRIP_SIDES: readonly StripSide[] = ['top', 'bottom'];
+const CLOSE_CORNERS: readonly CloseCorner[] = ['tr', 'tl', 'br', 'bl'];
+const hudCloseEl = $('#hud-close');
+const hudStrip = { side: 'top' as StripSide, close: 'tr' as CloseCorner };
+/** 평가용 재사용 버퍼: 보이는 조작부 중심, 살아 있는 3D 표면 표본점 */
+const stripCX: number[] = [];
+const stripCY: number[] = [];
+const stripPX: number[] = [];
+const stripPY: number[] = [];
 
 // ───────────────────────── 유틸 ─────────────────────────
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
@@ -692,21 +704,31 @@ function updateNav(scrollY: number): void {
 }
 
 /**
- * 데스크톱(1024px 이상) 물리 보기 카드의 좌우 위치를 실제 화면으로 고른다.
- * 후보(왼쪽 위·오른쪽 위) 사각형마다 겹치는 DOM 조작부(가중 1000)와 살아 있는 3D 조작 표면의 표본점(가중 1)을 세어
- * 더 적은 쪽에 둔다. 3D 표본점만 1점 다를 때는 옮기지 않아 깜빡임을 막는다(DOM 조작부는 언제나 우선).
- * 섹션 경계(예: S3 아래 버튼이 아직 보이는데 내비가 S4로 넘어간 구간)나 스티키 갤러리가 풀리는 구간도
- * 측정값으로 처리된다. 스크롤이 멈춘 뒤에도 카메라가 감속하며 움직이므로 0.12초마다 다시 잰다.
+ * 물리 보기 HUD 자리 잡기. 스크롤이 4px(1024px 미만은 1px) 이상 움직였거나 창 크기가 바뀌면 곧바로 다시 재고,
+ * 그렇지 않아도 0.12초마다 잰다(스크롤이 멈춘 뒤의 카메라 감속, 폼 제출 같은 레이아웃 변화).
  */
 function placeHud(scrollY: number, dt: number): void {
-  if (!physicsView || viewport.w < 1024) return;
+  if (!physicsView) return;
+  const narrow = viewport.w < 1024;
   hudPlace.clock -= dt;
-  const moved = Math.abs(scrollY - hudPlace.y) >= 4 || viewport.w !== hudPlace.w || viewport.h !== hudPlace.h;
+  const moved = Math.abs(scrollY - hudPlace.y) >= (narrow ? 1 : 4) || viewport.w !== hudPlace.w || viewport.h !== hudPlace.h;
   if (!moved && hudPlace.clock > 0) return;
   hudPlace.clock = 0.12;
   hudPlace.y = scrollY;
   hudPlace.w = viewport.w;
   hudPlace.h = viewport.h;
+  if (narrow) placeHudStrip();
+  else placeHudCard();
+}
+
+/**
+ * 데스크톱(1024px 이상) 물리 보기 카드의 좌우 위치를 실제 화면으로 고른다.
+ * 후보(왼쪽 위·오른쪽 위) 사각형마다 겹치는 DOM 조작부(가중 1000)와 살아 있는 3D 조작 표면의 표본점(가중 1)을 세어
+ * 더 적은 쪽에 둔다. 3D 표본점만 1점 다를 때는 옮기지 않아 깜빡임을 막는다(DOM 조작부는 언제나 우선).
+ * 섹션 경계(예: S3 아래 버튼이 아직 보이는데 내비가 S4로 넘어간 구간)나 스티키 갤러리가 풀리는 구간도
+ * 측정값으로 처리된다.
+ */
+function placeHudCard(): void {
   const top = topbarH + 12;
   const bottom = top + hudEl.offsetHeight;
   const width = hudEl.offsetWidth;
@@ -737,6 +759,93 @@ function placeHud(scrollY: number, dt: number): void {
   if (here - there >= 2) {
     hudPlace.side = hudPlace.side === 'left' ? 'right' : 'left';
     hudEl.dataset.side = hudPlace.side;
+  }
+}
+
+/** 사각형 (l, t)–(r, b) 안에 든 점 수(경계 제외) */
+function countIn(xs: number[], ys: number[], l: number, t: number, r: number, b: number): number {
+  let n = 0;
+  for (let i = 0; i < xs.length; i++) if (xs[i] > l && xs[i] < r && ys[i] > t && ys[i] < b) n++;
+  return n;
+}
+
+/**
+ * 1024px 미만 물리 보기 띠. 위(상단 바 아래 6px)·아래(화면 아래 10px) 두 자리와 [닫기]의 네 모서리,
+ * 모두 여덟 배치를 지금 화면에 보이는 조작부 중심으로 평가한다.
+ * - 띠의 계측 글자·배경은 pointer-events: none이라 터치·클릭을 가로채지 않는다. 실제로 입력을 받는 [닫기]는
+ *   어떤 조작부 중심도 덮지 않는 모서리에 둔다(필수, 가중 1,000,000).
+ * - 그다음 포커스된 조작부(100,000), 띠가 덮는 조작부 중심(1,000), 살아 있는 3D 조작 표면 표본점(1) 순으로
+ *   덜 가리는 배치를 고른다. 2점 이상 나아질 때만 옮겨 깜빡임을 막는다.
+ */
+function placeHudStrip(): void {
+  const hr = hudEl.getBoundingClientRect();
+  const cr = hudCloseEl.getBoundingClientRect();
+  if (hr.height === 0 || cr.width === 0) return;
+  const h = hr.height;
+  // [닫기]가 띠 모서리에서 떨어진 거리: 지금 배치에서 잰 값을 네 모서리에 똑같이 쓰고, 3px 여유를 둔다
+  const insetX = hudStrip.close[1] === 'r' ? hr.right - cr.right : cr.left - hr.left;
+  const insetY = hudStrip.close[0] === 't' ? cr.top - hr.top : hr.bottom - cr.bottom;
+  const pad = 3;
+  stripCX.length = 0;
+  stripCY.length = 0;
+  for (const el of hudTargets) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    if (x <= 0 || x >= viewport.w || y <= topbarH || y >= viewport.h) continue;
+    stripCX.push(x);
+    stripCY.push(y);
+  }
+  const active = document.activeElement;
+  const fr =
+    active instanceof HTMLElement && active !== document.body && !hudEl.contains(active) && !active.closest('.topbar')
+      ? active.getBoundingClientRect()
+      : null;
+  stripPX.length = 0;
+  stripPY.length = 0;
+  if (surfacesLive && stage?.ready) {
+    for (const kind of ['platter', 'plate'] as const) {
+      for (const [u, v] of HUD_PROBES) {
+        stage.projectSurface(kind, u, v, hudProbe);
+        if (!hudProbe.visible) continue;
+        stripPX.push(hudProbe.x);
+        stripPY.push(hudProbe.y);
+      }
+    }
+  }
+  let best = Infinity;
+  let current = Infinity;
+  let bestSide = hudStrip.side;
+  let bestCorner = hudStrip.close;
+  for (const side of STRIP_SIDES) {
+    const t = side === 'top' ? topbarH + 6 : viewport.h - 10 - h;
+    const b = t + h;
+    let base = countIn(stripCX, stripCY, hr.left, t, hr.right, b) * 1000 + countIn(stripPX, stripPY, hr.left, t, hr.right, b);
+    if (fr && fr.bottom > t && fr.top < b && fr.right > hr.left && fr.left < hr.right) base += 100000;
+    for (const corner of CLOSE_CORNERS) {
+      const l = corner[1] === 'r' ? hr.right - insetX - cr.width : hr.left + insetX;
+      const ct = corner[0] === 't' ? t + insetY : b - insetY - cr.height;
+      const score =
+        base +
+        countIn(stripCX, stripCY, l - pad, ct - pad, l + cr.width + pad, ct + cr.height + pad) * 1000000 +
+        countIn(stripPX, stripPY, l - pad, ct - pad, l + cr.width + pad, ct + cr.height + pad);
+      if (side === hudStrip.side && corner === hudStrip.close) current = score;
+      if (score < best) {
+        best = score;
+        bestSide = side;
+        bestCorner = corner;
+      }
+    }
+  }
+  if (current - best < 2) return;
+  if (bestSide !== hudStrip.side) {
+    hudStrip.side = bestSide;
+    hudEl.dataset.strip = bestSide;
+  }
+  if (bestCorner !== hudStrip.close) {
+    hudStrip.close = bestCorner;
+    hudEl.dataset.close = bestCorner;
   }
 }
 
