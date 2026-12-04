@@ -11,6 +11,7 @@ import {
   EXPLODE,
   FEET_H,
   FEET_POSITIONS,
+  FLOOR_SHADOW_SCALE,
   LID,
   PLATE_CENTER,
   PLATE_PEDESTAL,
@@ -525,7 +526,7 @@ export class Mono01Model {
   }
 
   private buildFloorShadow(): THREE.Mesh {
-    const geo = new THREE.PlaneGeometry(CHASSIS_W * 1.55, CHASSIS_D * 1.75);
+    const geo = new THREE.PlaneGeometry(CHASSIS_W * FLOOR_SHADOW_SCALE.x, CHASSIS_D * FLOOR_SHADOW_SCALE.z);
     geo.rotateX(-Math.PI / 2);
     const m = mesh(geo, this.mats.floorShadow, 'floor-shadow');
     m.position.y = 0.002;
@@ -630,6 +631,8 @@ export class Mono01Model {
   calloutAnchor(id: CalloutId, target: THREE.Vector3): THREE.Vector3 {
     this.root.updateMatrixWorld(true);
     if (id === 'chassis') {
+      // 섀시 정면 왼쪽 끝. 라벨 순서(01 드라이브 · 02 섀시 · 03 공명판)를 앵커의 화면 각도 순서와 맞춰
+      // 03(공명판) 지시선이 항상 이 앵커 아래로 지나가므로 화면 비율과 관계없이 지시선끼리 교차하지 않는다.
       target.set(-CHASSIS_W / 2 + 0.75, FEET_H + CHASSIS_H * 0.55, CHASSIS_D / 2);
       return this.chassisLayer.localToWorld(target);
     }

@@ -67,6 +67,12 @@ export class SurfaceInteraction {
     return this.active !== null;
   }
 
+  /** 진행 중인 플래터/공명판 드래그를 즉시 해제한다(포인터 캡처·is-grabbing 포함). */
+  cancel(): void {
+    this.end();
+    document.documentElement.classList.remove('is-grabbing');
+  }
+
   private blocked(target: EventTarget | null): boolean {
     return target instanceof Element && target.closest(BLOCK_SELECTOR) !== null;
   }

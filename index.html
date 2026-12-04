@@ -38,12 +38,12 @@
       <g class="leader" data-leader="chassis">
         <path class="leader__line" />
         <circle class="leader__dot" r="4.5" cx="-20" cy="-20" />
-        <text class="leader__num" x="-20" y="-20">03</text>
+        <text class="leader__num" x="-20" y="-20">02</text>
       </g>
       <g class="leader" data-leader="plate">
         <path class="leader__line" />
         <circle class="leader__dot" r="4.5" cx="-20" cy="-20" />
-        <text class="leader__num" x="-20" y="-20">02</text>
+        <text class="leader__num" x="-20" y="-20">03</text>
       </g>
     </svg>
 
@@ -109,15 +109,15 @@
               <p class="callout__body">벨트도 기어도 없이 네오디뮴 링이 플래터를 띄워 직접 돌립니다. 손으로 밀면 관성 그대로 반응합니다.</p>
               <p class="callout__spec">33⅓ · 45 RPM · 와우·플러터 0.02%</p>
             </li>
-            <li class="callout" data-callout="plate">
-              <h3 class="callout__title"><span class="callout__num">02</span>클라드니 정상파 플레이트</h3>
-              <p class="callout__body">주파수가 바뀌면 2,400개의 입자가 진동하지 않는 마디선으로 모여 소리의 모양을 그립니다.</p>
-              <p class="callout__spec">40–520 Hz · W(x, y) = 0 마디선</p>
-            </li>
             <li class="callout" data-callout="chassis">
-              <h3 class="callout__title"><span class="callout__num">03</span>CNC 6061-T6 알루미늄</h3>
+              <h3 class="callout__title"><span class="callout__num">02</span>CNC 6061-T6 알루미늄</h3>
               <p class="callout__body">42 kg 빌릿 하나를 5축 CNC로 깎은 유니바디 섀시. 질량이 공진을 바닥으로 흘려보냅니다.</p>
               <p class="callout__spec">평탄도 0.01 mm · 황동 스파이크 4점 지지</p>
+            </li>
+            <li class="callout" data-callout="plate">
+              <h3 class="callout__title"><span class="callout__num">03</span>클라드니 정상파 플레이트</h3>
+              <p class="callout__body">주파수가 바뀌면 2,400개의 입자가 진동하지 않는 마디선으로 모여 소리의 모양을 그립니다.</p>
+              <p class="callout__spec">40–520 Hz · W(x, y) = 0 마디선</p>
             </li>
           </ol>
         </div>
@@ -139,16 +139,16 @@
               <p class="control__label" id="preset-label">주파수 프리셋</p>
               <div class="chips" role="group" aria-labelledby="preset-label">
                 <button type="button" class="chip" data-hz="64" aria-pressed="false">
-                  <span class="chip__hz">64 Hz</span><span class="chip__mode">n1 · m2<span class="chip__name"> · Sub Bass</span></span>
+                  <span class="chip__hz">64 Hz</span><span class="chip__mode">n1 · m2<span class="chip__name"><span class="chip__sep"> · </span>Sub Bass</span></span>
                 </button>
                 <button type="button" class="chip" data-hz="144" aria-pressed="true">
-                  <span class="chip__hz">144 Hz</span><span class="chip__mode">n2 · m3<span class="chip__name"> · Warm Mid</span></span>
+                  <span class="chip__hz">144 Hz</span><span class="chip__mode">n2 · m3<span class="chip__name"><span class="chip__sep"> · </span>Warm Mid</span></span>
                 </button>
                 <button type="button" class="chip" data-hz="256" aria-pressed="false">
-                  <span class="chip__hz">256 Hz</span><span class="chip__mode">n3 · m5<span class="chip__name"> · Harmonic</span></span>
+                  <span class="chip__hz">256 Hz</span><span class="chip__mode">n3 · m5<span class="chip__name"><span class="chip__sep"> · </span>Harmonic</span></span>
                 </button>
                 <button type="button" class="chip" data-hz="432" aria-pressed="false">
-                  <span class="chip__hz">432 Hz</span><span class="chip__mode">n4 · m7<span class="chip__name"> · Crystal</span></span>
+                  <span class="chip__hz">432 Hz</span><span class="chip__mode">n4 · m7<span class="chip__name"><span class="chip__sep"> · </span>Crystal</span></span>
                 </button>
               </div>
             </div>
@@ -350,11 +350,12 @@
             <div><dt>TypeScript</dt><dd>7.0.2 · Apache-2.0</dd></div>
             <div><dt>@types/three</dt><dd>0.187.0 · MIT</dd></div>
             <div><dt>@types/node</dt><dd>20.19.43 · MIT</dd></div>
-            <div><dt>Clash Display</dt><dd>Indian Type Foundry · ITF Free Font License · Fontshare CDN</dd></div>
-            <div><dt>General Sans</dt><dd>Indian Type Foundry · ITF Free Font License · Fontshare CDN</dd></div>
+            <div><dt>Clash Display</dt><dd>1.001 · Indian Type Foundry · ITF Free Font License · Fontshare API v2 CDN</dd></div>
+            <div><dt>General Sans</dt><dd>2.000 · Indian Type Foundry · ITF Free Font License · Fontshare API v2 CDN</dd></div>
             <div><dt>Pretendard Variable</dt><dd>v1.3.9 · SIL OFL 1.1 · jsDelivr</dd></div>
             <div><dt>JetBrains Mono</dt><dd>5.2.8 (@fontsource) · SIL OFL 1.1 · jsDelivr</dd></div>
           </dl>
+          <p class="licenses__note">Clash Display와 General Sans의 버전은 Fontshare 공식 API v2 CSS가 내려 주는 최신 WOFF2의 OpenType 버전(nameID 5)입니다.</p>
         </section>
       </div>
 
@@ -364,29 +365,29 @@
       </div>
     </footer>
 
-    <aside class="hud" id="hud" hidden aria-labelledby="hud-title">
+    <aside class="hud physics-hud" id="hud" hidden aria-labelledby="hud-title" data-side="left">
       <div class="hud__head">
         <h2 id="hud-title" class="hud__title">물리 보기</h2>
+        <p class="hud__renderer"><span class="sr-only">렌더러 </span><span data-hud="renderer">준비 중</span></p>
         <button type="button" class="hud__close" id="hud-close">닫기</button>
       </div>
       <dl class="hud__grid">
         <div><dt>FPS</dt><dd data-hud="fps">0</dd></div>
-        <div><dt>프레임 ms</dt><dd data-hud="ms">0</dd></div>
+        <div><dt>프레임<span class="hud__unit"> ms</span></dt><dd data-hud="ms">0</dd></div>
         <div><dt>드로우콜</dt><dd data-hud="calls">0</dd></div>
         <div><dt>삼각형</dt><dd data-hud="tris">0</dd></div>
         <div><dt>DPR</dt><dd data-hud="dpr">1.00</dd></div>
-        <div><dt>렌더러</dt><dd data-hud="renderer">준비 중</dd></div>
         <div><dt>입자</dt><dd data-hud="particles">0</dd></div>
         <div><dt>입자 충돌</dt><dd data-hud="contacts">0</dd></div>
         <div><dt>경계 반사</dt><dd data-hud="boundary">0</dd></div>
         <div><dt>평균 힘</dt><dd data-hud="force">0</dd></div>
-        <div><dt>ω rad/s</dt><dd data-hud="omega">0</dd></div>
+        <div><dt>ω<span class="hud__unit"> rad/s</span></dt><dd data-hud="omega">0</dd></div>
         <div><dt>RPM</dt><dd data-hud="rpm">0</dd></div>
-        <div><dt>τ 모터 N·m</dt><dd data-hud="motor">0</dd></div>
-        <div><dt>τ 손 N·m</dt><dd data-hud="hand">0</dd></div>
-        <div><dt>τ 마찰 N·m</dt><dd data-hud="friction">0</dd></div>
-        <div><dt>콘 변위 cm</dt><dd data-hud="woofer">0</dd></div>
-        <div><dt>콘 진동 Hz</dt><dd data-hud="wooferHz">0</dd></div>
+        <div><dt>τ 모터<span class="hud__unit"> N·m</span></dt><dd data-hud="motor">0</dd></div>
+        <div><dt>τ 손<span class="hud__unit"> N·m</span></dt><dd data-hud="hand">0</dd></div>
+        <div><dt>τ 마찰<span class="hud__unit"> N·m</span></dt><dd data-hud="friction">0</dd></div>
+        <div><dt>콘 변위<span class="hud__unit"> cm</span></dt><dd data-hud="woofer">0</dd></div>
+        <div><dt>콘 진동<span class="hud__unit"> Hz</span></dt><dd data-hud="wooferHz">0</dd></div>
         <div><dt>모드 n, m</dt><dd data-hud="mode">2, 3</dd></div>
         <div><dt>공명도</dt><dd data-hud="resonance">1.00</dd></div>
       </dl>

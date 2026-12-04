@@ -9,8 +9,6 @@ import { ParticleImpostor } from './particleImpostor';
 import { FramingSolver, type ShotState } from './shotTimeline';
 import { buildTextures, redrawCanvasTextures, type ProceduralTextures } from './textures';
 
-const BG_DARK = new THREE.Color('#0B0C0F');
-const BG_LIGHT = new THREE.Color('#F2EFE9');
 const UP = new THREE.Vector3(0, 1, 0);
 
 export interface StageStats {
@@ -20,6 +18,8 @@ export interface StageStats {
   programs: number;
   geometries: number;
   textures: number;
+  /** 현재 샷의 카메라–피사체 중심 거리(월드 단위) */
+  camDist: number;
 }
 
 export interface ScreenPoint {
@@ -44,7 +44,6 @@ export class Stage implements SurfaceHitTester {
   finish!: FinishBlender;
   contextLost = false;
   ready = false;
-  readonly bgColor = new THREE.Color().copy(BG_DARK);
   private readonly env: StudioEnvironment;
   private readonly solver = new FramingSolver();
   private readonly key = new THREE.DirectionalLight('#fff2e2', 2.2);
@@ -61,15 +60,15 @@ export class Stage implements SurfaceHitTester {
   private width = 1;
   private height = 1;
   private loseExt: WEBGL_lose_context | null = null;
-  /** 컬링 중: 마지막으로 비운 배경색(같으면 GL 호출도 생략) */
-  private clearedHex = -1;
+  /** 컬링 중: 이미 투명하게 비웠으면 GL 호출도 생략 */
+  private clearedEmpty = false;
   onRestored: (() => void) | null = null;
 
   /** WebGL2 컨텍스트를 직접 만들어 본다. 실패하면 null(콘솔 오류 없이 폴백). */
   static createContext(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
     try {
       const gl = canvas.getContext('webgl2', {
-        alpha: false,
+        alpha: true,
         antialias: true,
         depth: true,
         stencil: false,
@@ -89,12 +88,14 @@ export class Stage implements SurfaceHitTester {
       context,
       antialias: true,
       powerPreference: 'high-performance',
-      alpha: false,
+      alpha: true,
+      premultipliedAlpha: true,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.renderer.setClearColor(this.bgColor, 1);
+    // 투명하게 비운다: 페이지 배경은 섹션(S1~S3·S5 다크, S4 라이트)이 직접 칠하고 캔버스는 모델만 얹는다
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = true;
     this.loseExt = context.getExtension('WEBGL_lose_context');
     this.env = new StudioEnvironment(this.renderer, mobile ? 256 : 512);
@@ -150,6 +151,8 @@ export class Stage implements SurfaceHitTester {
     // three.js가 GL 상태를 다시 초기화한 뒤: PMREM은 렌더 타깃이라 내용이 사라졌으므로 다시 굽고,
     // 절차적 PBR 텍스처는 CPU에 남은 원본으로 다시 업로드한다.
     this.contextLost = false;
+    this.clearedEmpty = false;
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.width, this.height, false);
     if (!this.ready && !this.materials) return;
@@ -206,9 +209,8 @@ export class Stage implements SurfaceHitTester {
     this.finish.update(dt);
     this.model.update(pose);
 
-    // 배경·환경광·조명: 다크 스튜디오 ↔ 라이트 갤러리
+    // 환경광·조명: 다크 스튜디오 ↔ 라이트 갤러리(배경색 자체는 섹션 CSS가 칠한다)
     const bg = shot.spec.bg;
-    this.bgColor.copy(BG_DARK).lerp(BG_LIGHT, bg);
     envMixUniforms.uEnvMix.value = bg;
     this.key.intensity = 2.2 + bg * 0.9;
     this.rim.intensity = 1.7 - bg * 1.0;
@@ -231,17 +233,12 @@ export class Stage implements SurfaceHitTester {
 
     if (this.contextLost) return;
     if (render) {
-      this.renderer.setClearColor(this.bgColor, 1);
       this.renderer.render(this.scene, this.camera);
-      this.clearedHex = -1;
-    } else {
-      // 화면 밖 컬링: 장면은 그리지 않되, 지난 프레임의 모델이 남지 않도록 현재 배경색으로 한 번만 비운다
-      const hex = this.bgColor.getHex();
-      if (hex !== this.clearedHex) {
-        this.renderer.setClearColor(this.bgColor, 1);
-        this.renderer.clear(true, true, false);
-        this.clearedHex = hex;
-      }
+      this.clearedEmpty = false;
+    } else if (!this.clearedEmpty) {
+      // 화면 밖 컬링: 장면은 그리지 않되, 지난 프레임의 모델이 남지 않도록 한 번만 투명하게 비운다
+      this.renderer.clear(true, true, false);
+      this.clearedEmpty = true;
     }
   }
 
@@ -271,7 +268,7 @@ export class Stage implements SurfaceHitTester {
     this.project(this.hitPoint, out);
   }
 
-  /** 검증용: 플래터/공명판 상면 위 한 점(중심 + 반경 비율 offset)의 화면 좌표 */
+  /** 플래터/공명판 상면 위 한 점(중심 + 반경 비율 offset)의 화면 좌표. 물리 보기 카드 배치와 검증에 쓴다 */
   projectSurface(kind: SurfaceKind, u: number, v: number, out: ScreenPoint): void {
     if (!this.ready) {
       out.visible = false;
@@ -315,6 +312,7 @@ export class Stage implements SurfaceHitTester {
       programs: info.programs?.length ?? 0,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
+      camDist: Math.round(this.solver.distance * 1000) / 1000,
     };
   }
 }

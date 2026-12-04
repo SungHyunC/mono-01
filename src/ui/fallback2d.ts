@@ -39,14 +39,8 @@ export interface FallbackFrame {
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function lerpColor(a: [number, number, number], b: [number, number, number], t: number): string {
-  return `rgb(${Math.round(mix(a[0], b[0], t))}, ${Math.round(mix(a[1], b[1], t))}, ${Math.round(mix(a[2], b[2], t))})`;
-}
-
 export class FallbackStage implements SurfaceHitTester {
   private readonly ctx: CanvasRenderingContext2D | null;
-  private w = 1;
-  private h = 1;
   private dpr = 1;
   private scale = 1;
   private ox = 0;
@@ -57,8 +51,6 @@ export class FallbackStage implements SurfaceHitTester {
   }
 
   resize(w: number, h: number, dpr: number): void {
-    this.w = w;
-    this.h = h;
     this.dpr = Math.min(2, dpr);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
@@ -97,23 +89,20 @@ export class FallbackStage implements SurfaceHitTester {
     return null;
   }
 
-  /** 화면 밖 컬링: 배경색만 채운다 */
-  clear(bg: number): void {
+  /** 화면 밖 컬링: 투명하게 비운다(배경은 섹션 CSS가 칠한다) */
+  clear(): void {
     const g = this.ctx;
     if (!g) return;
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.fillStyle = lerpColor([11, 12, 15], [242, 239, 233], bg);
-    g.fillRect(0, 0, this.w, this.h);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
   }
 
   frame(f: FallbackFrame): void {
     const g = this.ctx;
     if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const dark: [number, number, number] = [11, 12, 15];
-    const light: [number, number, number] = [242, 239, 233];
-    g.fillStyle = lerpColor(dark, light, f.bg);
-    g.fillRect(0, 0, this.w, this.h);
 
     // 프레이밍: 전체(섀시) ↔ 덱(플래터+공명판)
     const fullW = CHASSIS_W + 0.5;

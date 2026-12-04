@@ -312,7 +312,9 @@ export function createMaterials(tex: ProceduralTextures): MaterialLibrary {
     decal,
   ];
   for (const m of lit) patchMaterial(m);
-  const rim = { rimColor: new THREE.Color(0.55, 0.6, 0.68), rimStrength: 0.22, power: 4.0, alphaBoost: 0.55 };
+  // 스모크 아크릴 윤곽: 비스듬한 면(히어로의 왼쪽 벽, 분해 샷의 윗면)이 어두운 배경에서도 읽히도록
+  // 프레넬 지수를 낮추고 림을 키운다. 단일 패스·transmission 0 유지.
+  const rim = { rimColor: new THREE.Color(0.58, 0.63, 0.72), rimStrength: 0.38, power: 3.1, alphaBoost: 0.6 };
   patchMaterial(acrylicBack, rim);
   patchMaterial(acrylicFront, rim);
 

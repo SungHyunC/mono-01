@@ -23,6 +23,12 @@ export interface SpecCardData {
 export const CARD_W = 1200;
 export const CARD_H = 1500;
 
+/** 공명판 둘레 각도 눈금의 안쪽·바깥쪽 반경 오프셋(카드 단위) */
+const TICK_IN = 24;
+const TICK_OUT = 40;
+/** 스펙 표 상단(카드 단위). 6시 눈금 끝(684 + 348 + 40 = 1072)과 32 떨어진다. */
+const TABLE_TOP = 1104;
+
 const INK = '#F4F1EA';
 const MUTED = '#9D988E';
 const COPPER = '#D97736';
@@ -64,9 +70,11 @@ export function drawSpecCard(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.fillText(d.reservation ? `예약 ${d.reservation}` : '청음 예약 전', CARD_W - 84, 162);
 
   // 공명판 + 입자
+  // 세로 배치(카드 단위 1200×1500): 부제 하단(약 264) ─ 여백 32 ─ 눈금 바깥(cy − R − TICK_OUT)
+  // … 눈금 바깥(cy + R + TICK_OUT) ─ 여백 32 ─ 스펙 표(TABLE_TOP). 1600×2000 PNG에서 위아래 약 43px씩 비운다.
   const cx = CARD_W / 2;
-  const cy = 700;
-  const R = 372;
+  const cy = 684;
+  const R = 348;
   ctx.beginPath();
   ctx.arc(cx, cy, R + 14, 0, Math.PI * 2);
   ctx.fillStyle = '#1b1712';
@@ -82,8 +90,8 @@ export function drawSpecCard(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.strokeStyle = 'rgba(244,241,234,0.28)';
   for (let k = 0; k < 72; k++) {
     const a = (k / 72) * Math.PI * 2;
-    const r0 = R + 28;
-    const r1 = R + (k % 6 === 0 ? 46 : 38);
+    const r0 = R + TICK_IN;
+    const r1 = R + (k % 6 === 0 ? TICK_OUT : TICK_OUT - 7);
     ctx.lineWidth = k % 6 === 0 ? 2.4 : 1.2;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
@@ -99,10 +107,10 @@ export function drawSpecCard(ctx: CanvasRenderingContext2D, width: number, heigh
     ctx.fill();
   }
 
-  // 스펙 표
-  const top = 1140;
+  // 스펙 표(첫 줄 기준선 = TABLE_TOP + 56)
+  const top = TABLE_TOP + 56;
   ctx.fillStyle = SURFACE;
-  ctx.fillRect(84, top - 54, CARD_W - 168, 290);
+  ctx.fillRect(84, TABLE_TOP, CARD_W - 168, 250);
   const rows: [string, string][] = [
     ['마감', d.finishName],
     ['주파수', `${d.freq.toFixed(1)} Hz`],
@@ -115,7 +123,7 @@ export function drawSpecCard(ctx: CanvasRenderingContext2D, width: number, heigh
     const col = i % 2;
     const row = Math.floor(i / 2);
     const x = 120 + col * 500;
-    const y = top + row * 82;
+    const y = top + row * 78;
     ctx.textAlign = 'left';
     ctx.font = '500 26px "Pretendard Variable", "Pretendard", sans-serif';
     ctx.fillStyle = MUTED;

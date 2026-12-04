@@ -46,6 +46,9 @@ export const DIAL_SPECS: readonly DialSpec[] = [
 
 export const LID = { w: 6.14, d: 3.74, h: 0.98, wall: 0.035, top: 0.045, corner: 0.38 } as const;
 
+/** 바닥 그림자 평면 크기(섀시 대비 배율). 텍스처 좌표와 3D 평면이 같은 값을 쓴다. */
+export const FLOOR_SHADOW_SCALE = { x: 1.55, z: 1.75 } as const;
+
 export const FEET_POSITIONS: readonly { x: number; z: number }[] = [
   { x: -2.6, z: -1.42 },
   { x: 2.6, z: -1.42 },

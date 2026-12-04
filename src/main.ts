@@ -56,6 +56,8 @@ const sections = {
   s4: $('#s4'),
   s5: $('#s5'),
 };
+const sectionIds = ['s1', 's2', 's3', 's4', 's5'] as const;
+const topbarEl = $('.topbar');
 const frameS2 = $('[data-frame="s2"]');
 const galleryInline = $('[data-frame="gallery-inline"]');
 const gallerySticky = $('[data-frame="gallery-sticky"]');
@@ -86,7 +88,7 @@ interface CalloutView {
   pt: ScreenPoint;
 }
 
-const callouts: CalloutView[] = (['drive', 'plate', 'chassis'] as const).map((id) => {
+const callouts: CalloutView[] = (['drive', 'chassis', 'plate'] as const).map((id) => {
   const group = leadersEl.querySelector<SVGGElement>(`[data-leader="${id}"]`);
   if (!group) throw new Error(`MONO-01: leader ${id} 없음`);
   return {
@@ -151,7 +153,6 @@ let userOnPlate = false;
 let forceRender = 2;
 let needsMeasure = true;
 let lastTone: 'dark' | 'light' | '' = '';
-let lastPageBg = '';
 let lastNav = '';
 let lastActiveCallout = '';
 let leadersShown = false;
@@ -160,9 +161,22 @@ let audioClock = 0;
 let cardClock = 0;
 let cardDirty = true;
 let s4Near = false;
-const sectionTops: { id: string; top: number }[] = [];
+/** 섹션 문서 좌표(top)와 높이. measure()에서만 갱신한다. */
+const sectionGeo: { id: string; top: number; h: number }[] = [];
+let topbarH = 64;
+/** 리사이즈 전후로 '보고 있던 섹션 + 섹션 안 상대 위치'를 유지하기 위한 앵커 */
+const scrollAnchor = { idx: 0, progress: 0, width: window.innerWidth, narrow: window.innerWidth < 820 };
+let anchorTimer = 0;
 
 const sweep = { active: false, t: 0, dur: 1.15, lastX: 0, lastY: 0 };
+
+/** 물리 보기 카드가 가리면 안 되는 DOM 조작부(HUD·상단 바·스킵 링크 제외) */
+const hudTargets = $$('a[href], button, input, select, textarea, [role="slider"], label.session, [data-finish]').filter(
+  (el) => !hudEl.contains(el) && !el.closest('.topbar') && !el.classList.contains('skip'),
+);
+const HUD_PROBES: readonly [number, number][] = [[0, 0], [0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85]];
+const hudProbe: ScreenPoint = { x: 0, y: 0, visible: false };
+const hudPlace = { side: 'left' as 'left' | 'right', y: 0, w: 0, h: 0, clock: 0 };
 
 // ───────────────────────── 유틸 ─────────────────────────
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
@@ -324,7 +338,24 @@ function applyReduced(): void {
   knobAmp.setReduced(reduced);
   if (changed && reduced && !rpmUserSet) setRpm('stop', false);
   if (changed && !reduced && !rpmUserSet && platter.mode === 'stop') setRpm('rpm33', false);
-  if (reduced) sweep.active = false;
+  if (reduced) releaseMotion();
+}
+
+/**
+ * 모션 줄이기 진입(상단 버튼·시스템 설정 변경 모두): 진행 중인 스크립트 쓸기와 그 반발 힘,
+ * 플래터·공명판·노브의 직접 드래그, is-grabbing 커서 상태를 한 번에 해제한다.
+ */
+function releaseMotion(): void {
+  sweep.active = false;
+  surface.cancel();
+  knobFreq.cancelDrag();
+  knobAmp.cancelDrag();
+  platter.endGrab();
+  userOnPlate = false;
+  field.pointerActive = false;
+  field.pointerVX = 0;
+  field.pointerVY = 0;
+  html.classList.remove('is-grabbing');
 }
 motionButton.addEventListener('click', () => {
   reducedManual = !reduced;
@@ -341,21 +372,25 @@ function setPhysicsView(on: boolean): void {
   hud.setVisible(on);
   stage?.setOverlayVisible(on);
   physicsButton.setAttribute('aria-pressed', String(on));
+  html.classList.toggle('physics-on', on);
+  hudPlace.clock = 0; // 열리는 다음 프레임에 바로 자리를 잰다
 }
 physicsButton.addEventListener('click', () => {
   setPhysicsView(!physicsView);
   announce(physicsView ? '물리 보기를 켰습니다' : '물리 보기를 껐습니다');
 });
-$('#hud-close').addEventListener('click', () => {
+/** HUD를 닫고 [물리 보기] 토글로 포커스를 돌려준다. 토글이 화면 밖이어도 보던 위치는 그대로 둔다. */
+function closePhysicsView(): void {
   setPhysicsView(false);
-  physicsButton.focus();
-});
-hudEl.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  e.preventDefault();
-  setPhysicsView(false);
-  physicsButton.focus();
+  physicsButton.focus({ preventScroll: true });
   announce('물리 보기를 껐습니다');
+}
+$('#hud-close').addEventListener('click', closePhysicsView);
+// 전역 Escape: 포커스가 어디에 있든(토글 포함) HUD가 열려 있으면 닫는다. 한글 조합 중 Escape는 제외.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !physicsView || e.isComposing) return;
+  e.preventDefault();
+  closePhysicsView();
 });
 
 // 데모 청음 예약(100% 로컬)
@@ -423,7 +458,7 @@ const tester: SurfaceHitTester = {
   },
 };
 
-new SurfaceInteraction(tester, {
+const surface = new SurfaceInteraction(tester, {
   platterDown: (angle, t) => platter.beginGrab(angle, t),
   platterMove: (angle, t) => platter.moveGrab(angle, t),
   platterUp: () => platter.endGrab(),
@@ -470,12 +505,56 @@ function measure(): void {
   // 데스크톱은 스티키 프레임, 모바일(한 열)은 본문 안 프레임에 3D를 맞춘다
   frames.gallery = getComputedStyle(gallerySticky).display !== 'none' ? gallerySticky : galleryInline;
   timeline.measure(viewport.w, viewport.h);
-  sectionTops.length = 0;
-  for (const [id, el] of Object.entries(sections)) sectionTops.push({ id, top: el.getBoundingClientRect().top + window.scrollY });
+  sectionGeo.length = 0;
+  for (const id of sectionIds) {
+    const el = sections[id];
+    sectionGeo.push({ id, top: el.getBoundingClientRect().top + window.scrollY, h: el.offsetHeight });
+  }
+  topbarH = topbarEl.offsetHeight || 64;
   needsMeasure = false;
 }
 
-window.addEventListener('resize', onResize);
+/** 현재 스크롤 위치를 '화면 맨 위가 걸친 섹션 + 그 섹션 안 상대 진행도(0..1)'로 기록한다. */
+function captureScrollAnchor(scrollY: number): void {
+  // 폭이 바뀌는 중(작은 변화의 안정화 대기 포함)에는 앵커를 고정해 둔다
+  if (window.innerWidth !== scrollAnchor.width || sectionGeo.length === 0) return;
+  let idx = 0;
+  for (let i = 0; i < sectionGeo.length; i++) if (sectionGeo[i].top <= scrollY + 1) idx = i;
+  const g = sectionGeo[idx];
+  scrollAnchor.idx = idx;
+  scrollAnchor.progress = clamp01((scrollY - g.top) / Math.max(1, g.h));
+}
+
+/** 새 레이아웃을 즉시 다시 재고, 같은 섹션의 같은 상대 위치로 스크롤을 옮긴 뒤 카메라도 그 자리로 맞춘다. */
+function restoreScrollAnchor(): void {
+  const el = sections[sectionIds[scrollAnchor.idx]];
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  const h = el.offsetHeight;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const y = Math.round(Math.min(maxScroll, Math.max(0, top + scrollAnchor.progress * h)));
+  if (Math.abs(window.scrollY - y) >= 1) window.scrollTo({ top: y, behavior: 'instant' });
+  timeline.snap();
+  needsMeasure = true;
+  forceRender = 3;
+}
+
+window.addEventListener('resize', () => {
+  onResize();
+  const w = window.innerWidth;
+  const narrow = w < 820;
+  window.clearTimeout(anchorTimer);
+  if (Math.abs(w - scrollAnchor.width) >= 40 || narrow !== scrollAnchor.narrow) {
+    restoreScrollAnchor();
+    scrollAnchor.width = w;
+    scrollAnchor.narrow = narrow;
+  } else if (w !== scrollAnchor.width) {
+    // 작은 폭 변화는 잠시 안정된 뒤 새 기준 폭으로 받아들인다(그동안 앵커는 그대로)
+    anchorTimer = window.setTimeout(() => {
+      scrollAnchor.width = window.innerWidth;
+      scrollAnchor.narrow = window.innerWidth < 820;
+    }, 300);
+  }
+});
 new ResizeObserver(() => {
   needsMeasure = true;
 }).observe(document.body);
@@ -603,7 +682,7 @@ function regionVisible(shot: ShotState): boolean {
 function updateNav(scrollY: number): void {
   const probe = scrollY + viewport.h * 0.42;
   let current = 's1';
-  for (const s of sectionTops) if (s.top <= probe) current = s.id;
+  for (const s of sectionGeo) if (s.top <= probe) current = s.id;
   if (current === lastNav) return;
   lastNav = current;
   navLinks.forEach((a) => {
@@ -612,25 +691,72 @@ function updateNav(scrollY: number): void {
   });
 }
 
-function updateTone(bg: number, pageBg: string): void {
-  const tone = bg >= 0.5 ? 'light' : 'dark';
-  if (tone !== lastTone) {
-    lastTone = tone;
-    html.classList.toggle('tone-light', tone === 'light');
-    html.classList.toggle('tone-dark', tone === 'dark');
+/**
+ * 데스크톱(1024px 이상) 물리 보기 카드의 좌우 위치를 실제 화면으로 고른다.
+ * 후보(왼쪽 위·오른쪽 위) 사각형마다 겹치는 DOM 조작부(가중 1000)와 살아 있는 3D 조작 표면의 표본점(가중 1)을 세어
+ * 더 적은 쪽에 둔다. 3D 표본점만 1점 다를 때는 옮기지 않아 깜빡임을 막는다(DOM 조작부는 언제나 우선).
+ * 섹션 경계(예: S3 아래 버튼이 아직 보이는데 내비가 S4로 넘어간 구간)나 스티키 갤러리가 풀리는 구간도
+ * 측정값으로 처리된다. 스크롤이 멈춘 뒤에도 카메라가 감속하며 움직이므로 0.12초마다 다시 잰다.
+ */
+function placeHud(scrollY: number, dt: number): void {
+  if (!physicsView || viewport.w < 1024) return;
+  hudPlace.clock -= dt;
+  const moved = Math.abs(scrollY - hudPlace.y) >= 4 || viewport.w !== hudPlace.w || viewport.h !== hudPlace.h;
+  if (!moved && hudPlace.clock > 0) return;
+  hudPlace.clock = 0.12;
+  hudPlace.y = scrollY;
+  hudPlace.w = viewport.w;
+  hudPlace.h = viewport.h;
+  const top = topbarH + 12;
+  const bottom = top + hudEl.offsetHeight;
+  const width = hudEl.offsetWidth;
+  const lx0 = 20;
+  const lx1 = 20 + width;
+  const rx0 = viewport.w - 20 - width;
+  const rx1 = viewport.w - 20;
+  let left = 0;
+  let right = 0;
+  for (const el of hudTargets) {
+    const r = el.getBoundingClientRect();
+    if ((r.width === 0 && r.height === 0) || r.bottom <= top || r.top >= bottom) continue;
+    if (r.right > lx0 && r.left < lx1) left += 1000;
+    if (r.right > rx0 && r.left < rx1) right += 1000;
   }
-  if (pageBg !== lastPageBg) {
-    lastPageBg = pageBg;
-    html.style.setProperty('--page-bg', pageBg);
+  if (surfacesLive && stage?.ready) {
+    for (const kind of ['platter', 'plate'] as const) {
+      for (const [u, v] of HUD_PROBES) {
+        stage.projectSurface(kind, u, v, hudProbe);
+        if (!hudProbe.visible || hudProbe.y <= top || hudProbe.y >= bottom) continue;
+        if (hudProbe.x > lx0 && hudProbe.x < lx1) left += 1;
+        if (hudProbe.x > rx0 && hudProbe.x < rx1) right += 1;
+      }
+    }
+  }
+  const here = hudPlace.side === 'left' ? left : right;
+  const there = hudPlace.side === 'left' ? right : left;
+  if (here - there >= 2) {
+    hudPlace.side = hudPlace.side === 'left' ? 'right' : 'left';
+    hudEl.dataset.side = hudPlace.side;
   }
 }
 
-function pageBgCss(bg: number): string {
-  if (stage) return stage.bgColor.getStyle();
-  const a = [11, 12, 15];
-  const b = [242, 239, 233];
-  const c = a.map((v, i) => Math.round(v + (b[i] - v) * bg));
-  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+/**
+ * 상단 바 명암. 섹션 배경은 스크롤과 함께 움직이는 단단한 경계(S4만 라이트)이므로,
+ * 상단 바 바로 뒤를 라이트 섹션이 덮은 비율(lightFactor)이 0.5를 넘는 순간 같은 프레임에서 바를 뒤집는다.
+ */
+function updateTone(scrollY: number): void {
+  const s4 = sectionGeo[3];
+  let lightFactor = 0;
+  if (s4) {
+    const covered = Math.min(scrollY + topbarH, s4.top + s4.h) - Math.max(scrollY, s4.top);
+    lightFactor = clamp01(covered / Math.max(1, topbarH));
+  }
+  const tone = lightFactor >= 0.5 ? 'light' : 'dark';
+  if (tone === lastTone) return;
+  lastTone = tone;
+  html.classList.toggle('tone-light', tone === 'light');
+  html.classList.toggle('tone-dark', tone === 'dark');
+  html.style.setProperty('--page-bg', tone === 'light' ? '#f2efe9' : '#0b0c0f');
 }
 
 function updateLeaders(shot: ShotState, alpha: number, stickyRectBottom: number): void {
@@ -679,6 +805,7 @@ function frame(now: number): void {
   // (1) 읽기
   if (needsMeasure) measure();
   const scrollY = window.scrollY;
+  captureScrollAnchor(scrollY);
   const shot = timeline.evaluate(scrollY, dt, reduced);
   const visible = regionVisible(shot);
   const inS2 = shot.dominant === 's2a' || shot.dominant === 's2b';
@@ -726,7 +853,7 @@ function frame(now: number): void {
     stage.updateOverlay(field, platter.tauMotor + platter.tauHand + platter.tauFriction);
     if (inS2 || leadersShown) for (const c of callouts) stage.projectCallout(c.id, c.pt);
   } else if (fallback && !rendering) {
-    fallback.clear(shot.spec.bg);
+    fallback.clear();
   } else if (fallback) {
     fallback.frame({
       region: shot.region,
@@ -746,18 +873,21 @@ function frame(now: number): void {
   }
   if (forceRender > 0) forceRender--;
   adaptQuality(rawDt, rendering);
+  // 렌더 직후(이번 프레임 DOM 쓰기 전, 레이아웃이 깨끗할 때) 물리 보기 카드 위치를 잰다
+  placeHud(scrollY, dt);
 
   // (4) DOM 쓰기
   knobFreq.tick(dt);
   knobAmp.tick(dt);
-  updateTone(shot.spec.bg, pageBgCss(shot.spec.bg));
+  updateTone(scrollY);
   updateNav(scrollY);
   const leaderAlpha = inS2 || leadersShown ? smooth(0.35, 0.8, shot.spec.explode) * clamp01((stickyBottom - viewport.h * 0.45) / (viewport.h * 0.4)) : 0;
   updateLeaders(shot, leaderAlpha, stickyBottom);
   let active = '';
   if (inS2) {
     const e = shot.explodeSection;
-    active = e < 0.62 ? '' : e < 0.75 ? 'drive' : e < 0.88 ? 'plate' : 'chassis';
+    // 강조는 번호 순서(01 드라이브 → 02 섀시 → 03 공명판)를 따른다
+    active = e < 0.62 ? '' : e < 0.75 ? 'drive' : e < 0.88 ? 'chassis' : 'plate';
   }
   if (active !== lastActiveCallout) {
     lastActiveCallout = active;

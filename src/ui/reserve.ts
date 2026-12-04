@@ -76,6 +76,8 @@ export class ReservationDemo {
 
   private readonly onSubmit = (e: SubmitEvent): void => {
     e.preventDefault();
+    // 중복 발급 방지: 확인 카드가 떠 있는 동안에는 [다시 예약하기]로만 새 예약을 시작할 수 있다
+    if (this.reservation !== null || this.form.hidden) return;
     if (!this.validate()) return;
     const now = new Date();
     const id = reservationId(now);

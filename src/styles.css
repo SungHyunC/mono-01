@@ -59,13 +59,13 @@ html {
   scroll-behavior: smooth;
   scrollbar-color: #3a3d45 var(--page-bg);
   scrollbar-width: thin;
-  background: var(--page-bg);
+  background: var(--bg);
 }
 
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--page-bg);
+  background: var(--bg);
   color: var(--fg);
   font-family: var(--font-body);
   font-size: 17px;
@@ -77,6 +77,11 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+/* hidden 속성은 어떤 컴포넌트 display 규칙보다 우선한다(예약 완료 뒤 폼 등) */
+[hidden] {
+  display: none !important;
 }
 
 h1,
@@ -254,10 +259,13 @@ html.is-grabbing * {
   align-items: center;
   gap: 16px;
   padding: 0 var(--pad);
-  background: var(--page-bg);
-  border-bottom: 1px solid var(--line);
+  /* 비활성 링크·보조 글자: 다크 서피스 위 8.6:1 이상 */
+  --fg-dim: #b8b3aa;
+  background: rgba(11, 12, 15, 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(244, 241, 234, 0.1);
   color: var(--fg);
-  transition: color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
 }
 
 .topbar__brand {
@@ -284,7 +292,7 @@ html.is-grabbing * {
   border-radius: 8px;
   color: var(--fg-dim);
   text-decoration: none;
-  transition: color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+  transition: background-color var(--dur) var(--ease-out);
 }
 
 .topnav a:hover {
@@ -426,6 +434,8 @@ html.is-grabbing * {
 .hero__stage {
   grid-area: stage;
   min-height: 280px;
+  /* 프레이밍 영역만 워드마크 행 위쪽으로 40px 늘려 본체를 더 크고 낮게 앉힌다(빈 요소라 레이아웃 영향 없음) */
+  margin-bottom: -40px;
 }
 
 .hero__title {
@@ -625,7 +635,7 @@ html.is-grabbing * {
 .chips {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .chip {
@@ -633,7 +643,7 @@ html.is-grabbing * {
   gap: 3px;
   align-content: center;
   min-height: 60px;
-  padding: 10px 10px;
+  padding: 10px 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: transparent;
@@ -660,8 +670,23 @@ html.is-grabbing * {
 }
 
 .chip__mode {
+  overflow: hidden;
   color: var(--fg-dim);
-  font: 400 11.5px/1.35 var(--font-ui);
+  font: 400 11px/1.35 var(--font-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 칩 글자 상자가 한 줄(최장 'n2 · m3 · Warm Mid' 약 92px)에 여유 있게 들어가지 않는 1400px 미만 데스크톱에서는
+   모든 칩의 이름을 같은 둘째 줄로 내린다(우발적 줄바꿈 없음). 1440에서는 한 줄·여유 8px. */
+@media (min-width: 820px) and (max-width: 1399px) {
+  .chip__name {
+    display: block;
+  }
+
+  .chip__sep {
+    display: none;
+  }
 }
 
 .knobs {
@@ -1064,10 +1089,6 @@ html.is-grabbing * {
   background: var(--field-bg);
 }
 
-.confirm[hidden] {
-  display: none;
-}
-
 .confirm__title {
   font: 700 19px/1.3 var(--font-body);
   letter-spacing: -0.02em;
@@ -1228,6 +1249,13 @@ html.is-grabbing * {
   font: 400 12.5px/1.5 var(--font-mono);
 }
 
+.colophon__col .licenses__note {
+  font-size: 13px;
+  line-height: 1.6;
+  /* 좁은 폭에서 마지막 줄에 한 낱말만 남지 않게 한다 */
+  text-wrap: pretty;
+}
+
 .colophon__base {
   display: flex;
   flex-wrap: wrap;
@@ -1239,43 +1267,60 @@ html.is-grabbing * {
   font-size: 13px;
 }
 
-/* ───────── 물리 보기 HUD ───────── */
+/* ───────── 물리 보기 HUD ─────────
+ * 데스크톱(1024px 이상): 상단 바 아래 320px 컴팩트 카드. 기본은 왼쪽 위이고, main.ts placeHud가 매 스크롤마다
+ * 왼쪽·오른쪽 후보 자리에 겹치는 DOM 조작부와 살아 있는 3D 조작 표면을 실제로 재서 덜 가리는 쪽에 붙인다.
+ * 1023px 이하: 상단 바 바로 아래 3열 텔레메트리 스트립(높이 127px). 섹션 앵커에서는 어떤 조작부와도 겹치지 않고,
+ * 열려 있는 동안 조작부의 scroll-margin-top이 늘어 키보드 포커스가 띠 아래에 도착한다. */
 .hud {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: calc(var(--topbar-h) + 12px);
+  left: 20px;
+  right: auto;
+  bottom: auto;
   z-index: 11;
-  width: min(390px, calc(100vw - 32px));
-  max-height: calc(100svh - var(--topbar-h) - 32px);
+  width: 320px;
+  max-height: calc(100svh - var(--topbar-h) - 24px);
   overflow: auto;
-  padding: 14px 16px 16px;
+  padding: 12px 14px;
   border: 1px solid rgba(244, 241, 234, 0.18);
-  border-radius: 16px;
+  border-radius: 14px;
   background: #12141a;
   color: #f4f1ea;
-  font: 400 12px/1.45 var(--font-mono);
+  font: 400 11.5px/1.35 var(--font-mono);
   overscroll-behavior: contain;
 }
 
-.hud[hidden] {
-  display: none;
+.hud[data-side='right'] {
+  left: auto;
+  right: 20px;
 }
 
 .hud__head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 
 .hud__title {
-  font: 600 15px/1.2 var(--font-body);
+  font: 600 14px/1.2 var(--font-body);
   color: #f4f1ea;
 }
 
+.hud__renderer {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #9d988e;
+  font: 400 11.5px/1.2 var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .hud__close {
-  min-height: 32px;
+  flex: none;
+  min-height: 30px;
   padding: 0 12px;
   border: 1px solid rgba(244, 241, 234, 0.3);
   border-radius: 999px;
@@ -1287,14 +1332,14 @@ html.is-grabbing * {
 .hud__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
+  column-gap: 14px;
 }
 
 .hud__grid div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
+  gap: 6px;
+  padding: 3px 0;
   border-bottom: 1px solid rgba(244, 241, 234, 0.08);
 }
 
@@ -1307,58 +1352,84 @@ html.is-grabbing * {
   margin: 0;
   color: #f4f1ea;
   text-align: right;
+  white-space: nowrap;
 }
 
 .hud__legend {
-  margin-top: 10px;
+  margin-top: 8px;
   color: #9d988e;
-  font: 400 12px/1.55 var(--font-body);
+  font: 400 12px/1.5 var(--font-body);
 }
 
-/* ───────── 명암 전환(스크롤 중 배경이 반을 넘으면 글자 색을 뒤집는다) ───────── */
-html.tone-light .topbar,
-html.tone-light .hero,
-html.tone-light .explode,
-html.tone-light .lab,
-html.tone-light .colophon {
+@media (max-width: 1023px) {
+  .hud,
+  .hud[data-side='right'] {
+    top: calc(var(--topbar-h) + 6px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: none;
+    padding: 6px 10px 7px;
+    border-radius: 12px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .hud__head {
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+
+  .hud__title {
+    font-size: 12.5px;
+  }
+
+  .hud__renderer {
+    font-size: 11px;
+  }
+
+  .hud__close {
+    min-height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .hud__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
+  .hud__grid div {
+    gap: 4px;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .hud__unit,
+  .hud__legend {
+    display: none;
+  }
+
+  /* 띠 아래 끝(상단 바 + 6 + 127px) + 여유 8px: 키보드 포커스가 띠 밑에 숨지 않는다(WCAG 2.4.11).
+     조작부에만 걸어 섹션 앵커는 그대로 섹션 맨 위에 도착한다. */
+  html.physics-on :is(a[href], button, input, select, textarea, [tabindex]) {
+    scroll-margin-top: calc(var(--topbar-h) + 141px);
+  }
+}
+
+/* ───────── 상단 바 명암 전환 ─────────
+ * 섹션 배경은 스크롤과 함께 움직이는 단단한 경계다(S1~S3·S5 다크, S4 라이트). 각 섹션의 글자 토큰은 고정이고,
+ * 고정된 상단 바만 바로 뒤를 덮은 섹션을 따라 라이트 서피스로 바뀐다(main.ts updateTone, lightFactor >= 0.5). */
+html.tone-light .topbar {
   --fg: var(--ink);
-  --fg-dim: var(--ink-dim);
+  --fg-dim: #48453f;
   --line: rgba(21, 22, 24, 0.14);
   --line-strong: rgba(21, 22, 24, 0.32);
   --inv: var(--paper);
   --focus: var(--copper-ink);
   --accent: var(--copper-ink);
-  --knob-body: #e6e2da;
-  --knob-face: #dcd7ce;
-  --knob-knurl: rgba(21, 22, 24, 0.3);
-}
-
-/* 스크립트가 명암을 제어하는 동안 섹션 배경은 캔버스 클리어 색(--page-bg)을 그대로 따른다 */
-html.tone-dark .gallery,
-html.tone-light .gallery {
-  background: transparent;
-}
-
-html.tone-dark .gallery {
-  --fg: var(--ivory);
-  --fg-dim: var(--ivory-dim);
-  --line: rgba(244, 241, 234, 0.14);
-  --line-strong: rgba(244, 241, 234, 0.32);
-  --inv: var(--bg);
-  --focus: var(--copper);
-  --accent: var(--copper);
-  --card-bg: var(--surface);
-  --field-bg: var(--surface-2);
-  --field-line: rgba(244, 241, 234, 0.26);
-  --error: #ff9a85;
-}
-
-html.tone-light .leader__line {
-  stroke: rgba(21, 22, 24, 0.5);
-}
-
-html.tone-light .leader__num {
-  fill: var(--ink);
+  background: rgba(242, 239, 233, 0.95);
+  border-bottom-color: rgba(21, 22, 24, 0.1);
 }
 
 /* ───────── 모바일 390 × 844 ───────── */
@@ -1559,11 +1630,6 @@ html.tone-light .leader__num {
     font-size: 13.5px;
   }
 
-  .chip__mode {
-    font-size: 11px;
-    white-space: nowrap;
-  }
-
   .chip__name {
     display: none;
   }
@@ -1698,7 +1764,7 @@ html.tone-light .leader__num {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     row-gap: 8px;
-    padding: calc(var(--topbar-h) + 36px) 20px 8px;
+    padding: calc(var(--topbar-h) + 52px) 20px 8px;
   }
 
   .colophon__stage {
@@ -1730,14 +1796,6 @@ html.tone-light .leader__num {
   .colophon__base {
     padding: 18px 20px 28px;
     font-size: 12.5px;
-  }
-
-  .hud {
-    right: 8px;
-    bottom: 8px;
-    width: calc(100vw - 16px);
-    max-height: 46svh;
-    padding: 12px 12px 14px;
   }
 }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DIAL_SPECS, PLATE_CENTER, PLATE_RADIUS, CHASSIS_W, CHASSIS_D, PLATTER_CENTER } from './dimensions';
+import { DIAL_SPECS, PLATE_CENTER, PLATE_RADIUS, CHASSIS_W, CHASSIS_D, CHASSIS_CORNER, FEET_POSITIONS, FLOOR_SHADOW_SCALE, PLATTER_CENTER } from './dimensions';
 
 /**
  * 1024 px 절차적 PBR 텍스처. 외부 이미지 0개: 모든 픽셀은 이 파일의 수식으로 만들어진다.
@@ -431,28 +431,51 @@ function drawDecal(w: number, h: number): HTMLCanvasElement {
 }
 
 /** 바닥 접촉 음영: shadowBlur 트릭(모든 브라우저 지원) */
+/**
+ * 바닥 접지 그림자. 평면은 섀시의 FLOOR_SHADOW_SCALE 배(텍스처 1 px = 평면/size)이며
+ * 세 겹으로 그린다: 옅고 짧은 반그림자 → 섀시 가장자리 바로 아래의 진한 접지 AO → 황동 발 4개의 접점.
+ * 넓고 짙은 그림자가 본체를 떠 보이게 하므로 퍼짐을 줄이고 밀도를 발자국 근처로 모은다.
+ */
 function drawFloorShadow(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const g = c.getContext('2d');
   if (!g) return c;
+  const planeW = CHASSIS_W * FLOOR_SHADOW_SCALE.x;
+  const planeD = CHASSIS_D * FLOOR_SHADOW_SCALE.z;
+  const px = (x: number) => (x / planeW) * size; // 월드 x → 텍스처 px
+  const pz = (z: number) => (z / planeD) * size; // 월드 z → 텍스처 px
+  // 화면 밖(off)에 그린 도형의 그림자만 남겨 가우시안 블러를 얻는다(ctx.filter 미지원 브라우저 호환)
   const off = size * 4;
-  const rect = (w: number, h: number, r: number, blur: number, alpha: number) => {
+  const blurred = (alpha: number, blur: number, draw: () => void) => {
     g.save();
     g.shadowColor = `rgba(0,0,0,${alpha})`;
     g.shadowBlur = blur;
     g.shadowOffsetX = off;
     g.fillStyle = '#000';
-    const x = size / 2 - w / 2 - off;
-    const y = size / 2 - h / 2;
+    g.translate(-off, 0);
     g.beginPath();
-    g.roundRect(x, y, w, h, r);
+    draw();
     g.fill();
     g.restore();
   };
-  rect(size * 0.7, size * 0.6, size * 0.06, size * 0.1, 0.55);
-  rect(size * 0.66, size * 0.54, size * 0.05, size * 0.035, 0.6);
+  const footprint = (sx: number, sz: number, alpha: number, blur: number) =>
+    blurred(alpha, blur, () => {
+      const w = px(CHASSIS_W * sx);
+      const h = pz(CHASSIS_D * sz);
+      g.roundRect(size / 2 - w / 2, size / 2 - h / 2, w, h, px(CHASSIS_CORNER));
+    });
+  // 1) 반그림자: 발자국보다 조금 크고 옅게, 바깥 퍼짐은 약 0.6 단위(6 cm) 이내
+  footprint(1.02, 1.04, 0.15, size * 0.0625);
+  // 2) 접지 AO: 본체 아래(발 높이 3.4 cm 틈)를 진하게, 섀시 가장자리 밖으로는 0.2 단위 안에 사라진다
+  footprint(0.985, 0.975, 0.65, size * 0.024);
+  // 3) 발 접점: 황동 슈(반경 0.19) 아래의 작고 진한 타원
+  for (const f of FEET_POSITIONS) {
+    blurred(0.5, size * 0.012, () => {
+      g.ellipse(size / 2 + px(f.x), size / 2 + pz(f.z), px(0.26), pz(0.26), 0, 0, Math.PI * 2);
+    });
+  }
   return c;
 }
 

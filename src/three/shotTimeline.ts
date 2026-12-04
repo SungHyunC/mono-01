@@ -24,7 +24,7 @@ export interface ShotSpec {
 }
 
 const DESKTOP: Record<ShotId, ShotSpec> = {
-  hero: { id: 'hero', az: -27, el: 15, fov: 28, deck: 0, explode: 0, lid: 56, bg: 0, fill: 0.95, shadow: 0.85 },
+  hero: { id: 'hero', az: -27, el: 15, fov: 28, deck: 0, explode: 0, lid: 56, bg: 0, fill: 1.03, shadow: 0.85 },
   s2a: { id: 's2a', az: 30, el: 12, fov: 28, deck: 0, explode: 0, lid: 3, bg: 0, fill: 0.9, shadow: 0.85 },
   s2b: { id: 's2b', az: 36, el: 9, fov: 28, deck: 0, explode: 1, lid: 0, bg: 0, fill: 0.94, shadow: 0 },
   lab: { id: 'lab', az: 7, el: 57, fov: 28, deck: 0, explode: 0, lid: 60, bg: 0, fill: 0.99, shadow: 0.85 },
@@ -33,7 +33,7 @@ const DESKTOP: Record<ShotId, ShotSpec> = {
 };
 
 const MOBILE: Record<ShotId, ShotSpec> = {
-  hero: { id: 'hero', az: -24, el: 27, fov: 30, deck: 0, explode: 0, lid: 54, bg: 0, fill: 1.0, shadow: 0.85 },
+  hero: { id: 'hero', az: -14, el: 29, fov: 30, deck: 0, explode: 0, lid: 54, bg: 0, fill: 1.1, shadow: 0.85 },
   s2a: { id: 's2a', az: 30, el: 13, fov: 30, deck: 0, explode: 0, lid: 3, bg: 0, fill: 0.92, shadow: 0.85 },
   s2b: { id: 's2b', az: 34, el: 10, fov: 30, deck: 0, explode: 1, lid: 0, bg: 0, fill: 0.96, shadow: 0 },
   lab: { id: 'lab', az: 4, el: 64, fov: 30, deck: 1, explode: 0, lid: 64, bg: 0, fill: 0.99, shadow: 0.85 },
@@ -124,6 +124,11 @@ export class ShotTimeline {
     ];
   }
 
+  /** 다음 evaluate()에서 스크롤 스무딩 없이 현재 위치로 바로 맞춘다(리사이즈 보정 직후 등). */
+  snap(): void {
+    this.initialized = false;
+  }
+
   private specs(): Record<ShotId, ShotSpec> {
     return this.mobile ? MOBILE : DESKTOP;
   }
@@ -202,6 +207,8 @@ export class FramingSolver {
   private readonly tmp = new THREE.Vector3();
   shiftX = 0;
   shiftY = 0;
+  /** 마지막으로 푼 카메라–피사체 중심 거리(월드 단위, 검수용) */
+  distance = 0;
 
   solve(camera: THREE.PerspectiveCamera, box: THREE.Box3, spec: ShotSpec, region: Region, viewW: number, viewH: number): void {
     box.getCenter(this.center);
@@ -264,6 +271,7 @@ export class FramingSolver {
       else hi = mid;
     }
     const D = hi;
+    this.distance = D;
     const p = project(D);
     const cx = (p.minX + p.maxX) / 2;
     const cy = (p.minY + p.maxY) / 2;

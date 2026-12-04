@@ -26,6 +26,7 @@ export class Knob {
   private readonly cap: SVGGElement;
   private readonly output: HTMLElement | null;
   private dragging = false;
+  private pointerId = -1;
   private lastX = 0;
   private lastY = 0;
   private reduced = false;
@@ -100,6 +101,19 @@ export class Knob {
     this.reduced = r;
   }
 
+  /** 진행 중인 드래그를 즉시 해제한다(포인터 캡처 포함). */
+  cancelDrag(): void {
+    if (!this.dragging) return;
+    this.dragging = false;
+    this.el.classList.remove('is-dragging');
+    try {
+      if (this.pointerId >= 0 && this.el.hasPointerCapture(this.pointerId)) this.el.releasePointerCapture(this.pointerId);
+    } catch {
+      /* noop */
+    }
+    this.pointerId = -1;
+  }
+
   private norm(v: number): number {
     const { min, max, log } = this.opt;
     if (log) return Math.log(v / min) / Math.log(max / min);
@@ -151,6 +165,7 @@ export class Knob {
   private readonly onDown = (e: PointerEvent): void => {
     if (e.button !== 0) return;
     this.dragging = true;
+    this.pointerId = e.pointerId;
     this.lastX = e.clientX;
     this.lastY = e.clientY;
     this.el.setPointerCapture(e.pointerId);
@@ -173,6 +188,7 @@ export class Knob {
   private readonly onUp = (): void => {
     if (!this.dragging) return;
     this.dragging = false;
+    this.pointerId = -1;
     this.el.classList.remove('is-dragging');
   };
 
