@@ -1,0 +1,23 @@
+{
+  "name": "mono-01",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MONO-01 · 소리는 공기를 민다. 시네마틱 3D 어쿠스틱 턴테이블 런칭 단일 페이지 (Parallax 제1회 해커톤: 랜딩톤 출품작)",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

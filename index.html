@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MONO-01 · 소리는 공기를 민다.</title>
+    <meta
+      name="description"
+      content="자기 부상 다이렉트 드라이브 턴테이블과 클라드니 공명판을 알루미늄 한 덩어리에 담은 공간 음향 시스템 MONO-01의 시네마틱 3D 런칭 페이지."
+    />
+    <meta name="theme-color" content="#0B0C0F" />
+    <meta name="color-scheme" content="dark light" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0C0F'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23F4F1EA' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23D97736'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://api.fontshare.com" />
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&amp;display=swap" />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&amp;display=swap" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/400.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/500.css" />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#s3">공명 실험실로 바로 가기</a>
+
+    <canvas id="stage" class="stage" aria-hidden="true"></canvas>
+
+    <svg id="leaders" class="leaders" aria-hidden="true" focusable="false">
+      <g class="leader" data-leader="drive">
+        <path class="leader__line" />
+        <circle class="leader__dot" r="4.5" cx="-20" cy="-20" />
+        <text class="leader__num" x="-20" y="-20">01</text>
+      </g>
+      <g class="leader" data-leader="chassis">
+        <path class="leader__line" />
+        <circle class="leader__dot" r="4.5" cx="-20" cy="-20" />
+        <text class="leader__num" x="-20" y="-20">03</text>
+      </g>
+      <g class="leader" data-leader="plate">
+        <path class="leader__line" />
+        <circle class="leader__dot" r="4.5" cx="-20" cy="-20" />
+        <text class="leader__num" x="-20" y="-20">02</text>
+      </g>
+    </svg>
+
+    <header class="topbar">
+      <a class="topbar__brand" href="#s1">MONO-01</a>
+      <nav class="topnav" aria-label="섹션 이동">
+        <a href="#s1" aria-label="1. 소개">1</a>
+        <span class="topnav__sep" aria-hidden="true">·</span>
+        <a href="#s2" aria-label="2. 분해 구조">2</a>
+        <span class="topnav__sep" aria-hidden="true">·</span>
+        <a href="#s3" aria-label="3. 공명 실험실">3</a>
+        <span class="topnav__sep" aria-hidden="true">·</span>
+        <a href="#s4" aria-label="4. 마감과 청음 예약">4</a>
+      </nav>
+      <div class="topbar__toggles">
+        <button type="button" class="toggle" data-sound-toggle data-on-label="소리 켬" data-off-label="소리 끔" aria-pressed="false">
+          <span class="toggle__lamp" aria-hidden="true"></span><span data-sound-label>소리 끔</span>
+        </button>
+        <button type="button" class="toggle" id="motion-toggle" aria-pressed="false">
+          <span class="toggle__lamp" aria-hidden="true"></span><span>모션 줄이기</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- S1 · 히어로 -->
+      <section id="s1" class="hero" aria-labelledby="hero-title">
+        <div class="hero__layout layer">
+          <div class="hero__stage frame" data-frame="hero"></div>
+          <h1 id="hero-title" class="hero__title">MONO-01</h1>
+          <p class="hero__slogan">소리는 공기를 민다.</p>
+          <div class="hero__more">
+            <p class="hero__lede">
+              자기 부상 다이렉트 드라이브 턴테이블, 클라드니 공명판, 카본 우퍼를 6061 알루미늄 한 덩어리에 깎아 넣은
+              모놀리식 어쿠스틱 시스템.
+            </p>
+            <div class="hero__actions">
+              <a class="btn btn--primary" href="#s3">공명 실험실</a>
+              <button type="button" class="btn" id="spin-btn">플래터 돌리기</button>
+            </div>
+            <p class="hero__status">
+              <span>플래터 <span class="num" data-meter="rpm">0.0</span> RPM</span>
+              <span>공명판 <span class="num" data-meter="hz">144</span> Hz</span>
+              <span class="hero__hint">화면 속 플래터는 바로 잡아 돌릴 수 있습니다</span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- S2 · 3D 축 분해 -->
+      <section id="s2" class="explode" aria-labelledby="explode-title">
+        <div class="explode__sticky">
+          <div class="explode__head">
+            <h2 id="explode-title" class="section-title">다섯 겹, 하나의 축</h2>
+            <p class="section-lede">
+              스크롤을 내리면 더스트 커버, 플래터, 공명판, 섀시, 보이스코일이 수직 축을 따라 차례로 떠오릅니다.
+            </p>
+          </div>
+          <div class="explode__stage frame" data-frame="s2"></div>
+          <ol class="callouts">
+            <li class="callout" data-callout="drive">
+              <h3 class="callout__title"><span class="callout__num">01</span>자기 부상 다이렉트 드라이브</h3>
+              <p class="callout__body">벨트도 기어도 없이 네오디뮴 링이 플래터를 띄워 직접 돌립니다. 손으로 밀면 관성 그대로 반응합니다.</p>
+              <p class="callout__spec">33⅓ · 45 RPM · 와우·플러터 0.02%</p>
+            </li>
+            <li class="callout" data-callout="plate">
+              <h3 class="callout__title"><span class="callout__num">02</span>클라드니 정상파 플레이트</h3>
+              <p class="callout__body">주파수가 바뀌면 2,400개의 입자가 진동하지 않는 마디선으로 모여 소리의 모양을 그립니다.</p>
+              <p class="callout__spec">40–520 Hz · W(x, y) = 0 마디선</p>
+            </li>
+            <li class="callout" data-callout="chassis">
+              <h3 class="callout__title"><span class="callout__num">03</span>CNC 6061-T6 알루미늄</h3>
+              <p class="callout__body">42 kg 빌릿 하나를 5축 CNC로 깎은 유니바디 섀시. 질량이 공진을 바닥으로 흘려보냅니다.</p>
+              <p class="callout__spec">평탄도 0.01 mm · 황동 스파이크 4점 지지</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- S3 · 공명 실험실 -->
+      <section id="s3" class="lab" aria-labelledby="lab-title">
+        <div class="lab__layout layer">
+          <div class="lab__head">
+            <h2 id="lab-title" class="section-title">공명 실험실</h2>
+            <p class="section-lede lab__lede">
+              주파수를 고르면 입자가 진폭에 비례해 튀어 오르고, −∇(W²) 힘을 따라 마디선으로 모입니다. 공명판을 직접 쓸어
+              흩트려 보세요.
+            </p>
+          </div>
+          <div class="lab__view frame" data-frame="lab"></div>
+          <div class="lab__panel" data-surface-block>
+            <div class="control">
+              <p class="control__label" id="preset-label">주파수 프리셋</p>
+              <div class="chips" role="group" aria-labelledby="preset-label">
+                <button type="button" class="chip" data-hz="64" aria-pressed="false">
+                  <span class="chip__hz">64 Hz</span><span class="chip__mode">n1 · m2<span class="chip__name"> · Sub Bass</span></span>
+                </button>
+                <button type="button" class="chip" data-hz="144" aria-pressed="true">
+                  <span class="chip__hz">144 Hz</span><span class="chip__mode">n2 · m3<span class="chip__name"> · Warm Mid</span></span>
+                </button>
+                <button type="button" class="chip" data-hz="256" aria-pressed="false">
+                  <span class="chip__hz">256 Hz</span><span class="chip__mode">n3 · m5<span class="chip__name"> · Harmonic</span></span>
+                </button>
+                <button type="button" class="chip" data-hz="432" aria-pressed="false">
+                  <span class="chip__hz">432 Hz</span><span class="chip__mode">n4 · m7<span class="chip__name"> · Crystal</span></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="knobs">
+              <div
+                class="knob"
+                id="knob-freq"
+                role="slider"
+                tabindex="0"
+                aria-label="주파수"
+                aria-valuemin="40"
+                aria-valuemax="520"
+                aria-valuenow="144"
+                aria-valuetext="144 Hz"
+              >
+                <output class="knob__value" data-knob-value>144 Hz</output>
+                <span class="knob__label">주파수</span>
+              </div>
+              <div
+                class="knob"
+                id="knob-amp"
+                role="slider"
+                tabindex="0"
+                aria-label="진폭"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="80"
+                aria-valuetext="80%"
+              >
+                <output class="knob__value" data-knob-value>80%</output>
+                <span class="knob__label">진폭</span>
+              </div>
+            </div>
+
+            <div class="control">
+              <p class="control__label" id="rpm-label">플래터 속도</p>
+              <div class="segmented" role="group" aria-labelledby="rpm-label">
+                <button type="button" class="segmented__btn" data-rpm="rpm33" aria-pressed="true">33⅓ RPM</button>
+                <button type="button" class="segmented__btn" data-rpm="rpm45" aria-pressed="false">45 RPM</button>
+                <button type="button" class="segmented__btn" data-rpm="stop" aria-pressed="false">정지</button>
+              </div>
+            </div>
+
+            <dl class="meters" aria-label="실시간 계측">
+              <div class="meter"><dt>주파수</dt><dd><span class="num" data-meter="hz">144</span><span class="unit">Hz</span></dd></div>
+              <div class="meter"><dt>플래터</dt><dd><span class="num" data-meter="rpm">0.0</span><span class="unit">RPM</span></dd></div>
+              <div class="meter"><dt>진폭</dt><dd><span class="num" data-meter="amp">80</span><span class="unit">%</span></dd></div>
+              <div class="meter"><dt>모드 n, m</dt><dd><span class="num" data-meter="mode">2, 3</span></dd></div>
+              <div class="meter"><dt>공명도</dt><dd><span class="num" data-meter="res">100</span><span class="unit">%</span></dd></div>
+            </dl>
+
+            <div class="lab__actions">
+              <button type="button" class="btn" id="sweep-btn">공명판 쓸기</button>
+              <button type="button" class="btn" data-sound-toggle data-on-label="소리 끄기" data-off-label="소리 켜기" aria-pressed="false">
+                <span class="toggle__lamp" aria-hidden="true"></span><span data-sound-label>소리 켜기</span>
+              </button>
+            </div>
+            <p class="formula">W(x, y) = a·cos(nπx)·cos(mπy) + b·cos(mπx)·cos(nπy)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- S4 · 스튜디오 피니시 & 청음 예약 -->
+      <section id="s4" class="gallery" aria-labelledby="gallery-title">
+        <div class="gallery__layout layer">
+          <div class="gallery__content">
+            <div class="gallery__head">
+              <h2 id="gallery-title" class="section-title">세 가지 마감, 하나의 질감</h2>
+              <p class="section-lede">
+                마감을 고르면 섀시와 플래터, 톤암의 색과 거칠기, 금속성이 바로 바뀝니다. 고른 마감은 페이지 어디에서나
+                유지됩니다.
+              </p>
+            </div>
+            <div class="gallery__visual frame" data-frame="gallery-inline"></div>
+
+            <div class="finishes" role="group" aria-label="마감 선택">
+              <button type="button" class="finish" data-finish="silver" aria-pressed="true">
+                <span class="finish__swatch finish__swatch--silver" aria-hidden="true"></span>
+                <span class="finish__name">Anodized Silver</span>
+                <span class="finish__note">비드 블라스트 후 투명 아노다이징</span>
+              </button>
+              <button type="button" class="finish" data-finish="obsidian" aria-pressed="false">
+                <span class="finish__swatch finish__swatch--obsidian" aria-hidden="true"></span>
+                <span class="finish__name">Obsidian Black</span>
+                <span class="finish__note">깊은 흑색 하드 아노다이징과 새틴 클리어코트</span>
+              </button>
+              <button type="button" class="finish" data-finish="titanium" aria-pressed="false">
+                <span class="finish__swatch finish__swatch--titanium" aria-hidden="true"></span>
+                <span class="finish__name">Warm Titanium</span>
+                <span class="finish__note">PVD 티타늄 코팅, 따뜻한 회갈색</span>
+              </button>
+            </div>
+
+            <div class="cta">
+              <article class="cta__card" aria-labelledby="reserve-title">
+                <h3 id="reserve-title" class="cta__title">청음 세션 예약</h3>
+                <p class="cta__text">
+                  성수 쇼룸에서 45분 동안 1:1로 들어 보는 세션입니다. 데모 페이지라 입력한 정보는 어디로도 전송되지 않고, 이
+                  브라우저 안에서만 예약 번호를 만듭니다.
+                </p>
+                <form class="reserve" id="reserve-form" novalidate data-surface-block>
+                  <div class="field">
+                    <label class="field__label" for="r-name">성함</label>
+                    <input class="field__input" id="r-name" name="name" type="text" autocomplete="name" maxlength="40" required aria-describedby="r-name-error" />
+                    <p class="field__error" id="r-name-error"></p>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="r-email">이메일</label>
+                    <input
+                      class="field__input"
+                      id="r-email"
+                      name="email"
+                      type="email"
+                      inputmode="email"
+                      autocomplete="email"
+                      required
+                      aria-describedby="r-email-hint r-email-error"
+                    />
+                    <p class="field__hint" id="r-email-hint">확인 메일은 발송되지 않습니다.</p>
+                    <p class="field__error" id="r-email-error"></p>
+                  </div>
+                  <fieldset class="sessions">
+                    <legend class="field__label">세션</legend>
+                    <label class="session"><input type="radio" name="session" value="weekday" checked /><span data-session-label>평일 저녁 19:30</span></label>
+                    <label class="session"><input type="radio" name="session" value="sat" /><span data-session-label>토요일 오후 2:00</span></label>
+                    <label class="session"><input type="radio" name="session" value="sun" /><span data-session-label>일요일 오후 4:00</span></label>
+                  </fieldset>
+                  <button type="submit" class="btn btn--primary btn--block">청음 예약하기</button>
+                </form>
+                <div class="confirm" id="reserve-confirm" hidden tabindex="-1" data-surface-block>
+                  <p class="confirm__title">데모 예약이 만들어졌습니다</p>
+                  <p class="confirm__id"><span>예약 번호</span><strong class="num" data-confirm="id"></strong></p>
+                  <dl class="confirm__list">
+                    <div><dt>성함</dt><dd data-confirm="name"></dd></div>
+                    <div><dt>세션</dt><dd data-confirm="session"></dd></div>
+                    <div><dt>마감</dt><dd data-confirm="finish"></dd></div>
+                  </dl>
+                  <p class="confirm__note">
+                    데모 안내: 실제 예약은 만들어지지 않았고 어떤 정보도 서버로 전송되거나 저장되지 않았습니다. 새로고침하면
+                    사라집니다.
+                  </p>
+                  <button type="button" class="btn" data-reserve-reset>다시 예약하기</button>
+                </div>
+              </article>
+
+              <article class="cta__card cta__card--spec" aria-labelledby="card-title">
+                <h3 id="card-title" class="cta__title">어쿠스틱 스펙 카드</h3>
+                <p class="cta__text">지금 고른 마감과 주파수, 공명 문양을 새긴 카드를 브라우저 안에서 그려 PNG로 저장합니다.</p>
+                <canvas
+                  id="card-preview"
+                  class="spec-preview"
+                  width="480"
+                  height="600"
+                  role="img"
+                  aria-label="현재 마감, 주파수, 공명 문양이 새겨진 MONO-01 어쿠스틱 스펙 카드 미리보기"
+                ></canvas>
+                <button type="button" class="btn btn--primary btn--block" id="card-save">PNG로 저장</button>
+                <p class="cta__status" id="card-status" aria-live="polite">서버 전송 없이 이 기기에 바로 저장됩니다.</p>
+              </article>
+            </div>
+          </div>
+          <div class="gallery__sticky frame" data-frame="gallery-sticky"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- S5 · 워드마크 푸터 -->
+    <footer id="s5" class="colophon" aria-labelledby="colophon-title">
+      <div class="colophon__hero layer">
+        <div class="colophon__closing">
+          <h2 id="colophon-title" class="colophon__line">질량, 진동, 공명.<br />소리를 다시 손으로.</h2>
+          <div class="colophon__actions">
+            <a class="btn btn--primary" href="#s1">처음으로 돌아가기</a>
+            <button type="button" class="btn" id="physics-toggle" aria-pressed="false">물리 보기</button>
+          </div>
+        </div>
+        <div class="colophon__stage frame" data-frame="footer"></div>
+      </div>
+
+      <p class="wordmark layer" aria-hidden="true">MONO-01</p>
+
+      <div class="colophon__grid layer">
+        <section class="colophon__col" aria-labelledby="col-page">
+          <h3 id="col-page" class="colophon__heading">한 장 규칙</h3>
+          <p>이 페이지는 index.html 한 장입니다. 모든 이동은 같은 문서 안의 앵커와 스크롤로만 이루어지고, 다른 주소로 가는 하위 페이지는 없습니다.</p>
+          <p>모든 3D 형상, 1024px PBR 텍스처, 스튜디오 환경광, 클라드니 입자, 소리는 코드로 생성했습니다. 외부 이미지, 3D 모델, HDRI, 음원은 하나도 쓰지 않았습니다.</p>
+        </section>
+        <section class="colophon__col" aria-labelledby="col-a11y">
+          <h3 id="col-a11y" class="colophon__heading">접근성과 프라이버시</h3>
+          <p>시스템의 동작 줄이기 설정을 따르고, 상단 [모션 줄이기]로 직접 바꿀 수 있습니다. 모든 조작은 키보드만으로 가능하며, WebGL을 쓸 수 없으면 2D 정밀 도면으로 전환됩니다.</p>
+          <p>쿠키, 트래킹 스크립트, 서버 전송은 없습니다. 청음 예약과 PNG 저장은 브라우저 안에서만 처리됩니다. 소리는 기본으로 꺼져 있고, 켤 때만 오디오 엔진을 만듭니다.</p>
+        </section>
+        <section class="colophon__col" aria-labelledby="col-license">
+          <h3 id="col-license" class="colophon__heading">라이브러리와 글꼴</h3>
+          <dl class="licenses">
+            <div><dt>three</dt><dd>0.187.0 · MIT</dd></div>
+            <div><dt>Vite</dt><dd>8.4.1 · MIT</dd></div>
+            <div><dt>TypeScript</dt><dd>7.0.2 · Apache-2.0</dd></div>
+            <div><dt>@types/three</dt><dd>0.187.0 · MIT</dd></div>
+            <div><dt>@types/node</dt><dd>20.19.43 · MIT</dd></div>
+            <div><dt>Clash Display</dt><dd>Indian Type Foundry · ITF Free Font License · Fontshare CDN</dd></div>
+            <div><dt>General Sans</dt><dd>Indian Type Foundry · ITF Free Font License · Fontshare CDN</dd></div>
+            <div><dt>Pretendard Variable</dt><dd>v1.3.9 · SIL OFL 1.1 · jsDelivr</dd></div>
+            <div><dt>JetBrains Mono</dt><dd>5.2.8 (@fontsource) · SIL OFL 1.1 · jsDelivr</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <div class="colophon__base layer">
+        <p>© 2026 MONO-01 런칭 페이지 · Parallax 제1회 해커톤: 랜딩톤 출품작</p>
+        <p>MONO-01은 이 페이지를 위해 설계한 가상의 제품입니다.</p>
+      </div>
+    </footer>
+
+    <aside class="hud" id="hud" hidden aria-labelledby="hud-title">
+      <div class="hud__head">
+        <h2 id="hud-title" class="hud__title">물리 보기</h2>
+        <button type="button" class="hud__close" id="hud-close">닫기</button>
+      </div>
+      <dl class="hud__grid">
+        <div><dt>FPS</dt><dd data-hud="fps">0</dd></div>
+        <div><dt>프레임 ms</dt><dd data-hud="ms">0</dd></div>
+        <div><dt>드로우콜</dt><dd data-hud="calls">0</dd></div>
+        <div><dt>삼각형</dt><dd data-hud="tris">0</dd></div>
+        <div><dt>DPR</dt><dd data-hud="dpr">1.00</dd></div>
+        <div><dt>렌더러</dt><dd data-hud="renderer">준비 중</dd></div>
+        <div><dt>입자</dt><dd data-hud="particles">0</dd></div>
+        <div><dt>입자 충돌</dt><dd data-hud="contacts">0</dd></div>
+        <div><dt>경계 반사</dt><dd data-hud="boundary">0</dd></div>
+        <div><dt>평균 힘</dt><dd data-hud="force">0</dd></div>
+        <div><dt>ω rad/s</dt><dd data-hud="omega">0</dd></div>
+        <div><dt>RPM</dt><dd data-hud="rpm">0</dd></div>
+        <div><dt>τ 모터 N·m</dt><dd data-hud="motor">0</dd></div>
+        <div><dt>τ 손 N·m</dt><dd data-hud="hand">0</dd></div>
+        <div><dt>τ 마찰 N·m</dt><dd data-hud="friction">0</dd></div>
+        <div><dt>콘 변위 cm</dt><dd data-hud="woofer">0</dd></div>
+        <div><dt>콘 진동 Hz</dt><dd data-hud="wooferHz">0</dd></div>
+        <div><dt>모드 n, m</dt><dd data-hud="mode">2, 3</dd></div>
+        <div><dt>공명도</dt><dd data-hud="resonance">1.00</dd></div>
+      </dl>
+      <p class="hud__legend">구리색 선은 입자마다 작용하는 −∇(W²) 힘, 플래터 둘레의 호는 알짜 토크입니다.</p>
+    </aside>
+
+    <p class="sr-only" id="live" aria-live="polite"></p>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
